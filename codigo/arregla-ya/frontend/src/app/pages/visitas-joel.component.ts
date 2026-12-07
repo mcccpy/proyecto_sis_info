@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService, mensajeError } from '../core/api';
 import {
-  HistorialVisita, ServicioTecnico, VisitaTecnica, VisitasJoelApiService,
+  HorarioLibre, HistorialVisita, ServicioTecnico, VisitaTecnica, VisitasJoelApiService,
 } from '../core/visitas-joel-api.service';
 
 @Component({
@@ -46,6 +46,12 @@ export class VisitasJoelComponent implements OnInit {
   exito = signal('');
 
   // Campos del formulario para crear una primera visita.
+  horarios = signal<HorarioLibre[]>([]);
+  consultandoHorarios = signal(false);
+  consultaRealizada = signal(false);
+  fechaConsulta = '';
+  private numeroConsulta = 0;
+
   idServicio = 0;
   inicioInicial = '';
   finInicial = '';
@@ -96,6 +102,62 @@ export class VisitasJoelComponent implements OnInit {
     return mensajeError(error);
   }
 
+
+  limpiarHorarios() {
+    this.numeroConsulta++;
+    this.horarios.set([]);
+    this.consultaRealizada.set(false);
+    this.consultandoHorarios.set(false);
+    this.inicioInicial = '';
+    this.finInicial = '';
+  }
+
+  async consultarHorarios() {
+    this.limpiarHorarios();
+    this.error.set('');
+
+    if (!this.idServicio || !this.fechaConsulta) {
+      this.error.set('Selecciona un servicio y una fecha');
+      return;
+    }
+
+    const numero = this.numeroConsulta;
+    this.consultandoHorarios.set(true);
+
+    try {
+      const horarios = await this.api.horariosLibres(
+        this.idServicio, this.fechaConsulta
+      );
+
+      if (numero === this.numeroConsulta) {
+        this.horarios.set(horarios);
+        this.consultaRealizada.set(true);
+      }
+    } catch (error) {
+      if (numero === this.numeroConsulta) {
+        this.error.set(this.mensaje(error));
+      }
+    } finally {
+      if (numero === this.numeroConsulta) {
+        this.consultandoHorarios.set(false);
+      }
+    }
+  }
+
+  private fechaLocal(valor: string): string {
+    const fecha = new Date(valor);
+    const local = new Date(
+      fecha.getTime() - fecha.getTimezoneOffset() * 60000
+    );
+
+    return local.toISOString().slice(0, 16);
+  }
+
+  elegirHorario(horario: HorarioLibre) {
+    this.inicioInicial = this.fechaLocal(horario.inicio);
+    this.finInicial = this.fechaLocal(horario.fin);
+  }
+
   async programar() {
     this.error.set(''); this.exito.set('');
     this.ocupado.set(true);
@@ -104,7 +166,7 @@ export class VisitasJoelComponent implements OnInit {
       await this.api.programar(this.idServicio,
         this.aIso(this.inicioInicial), this.aIso(this.finInicial));
       this.exito.set('Visita inicial programada correctamente.');
-      this.inicioInicial = ''; this.finInicial = '';
+      this.limpiarHorarios();
       await this.cargarDatos();
     } catch (error) {
       this.error.set(this.mensaje(error));

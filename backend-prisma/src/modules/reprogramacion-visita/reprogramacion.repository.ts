@@ -77,6 +77,63 @@ export class ReprogramacionRepository implements OnModuleDestroy {
   }
 
   // VISITAS: solo se muestran las que pertenecen al cliente o al trabajador.
+
+  async horariosLibres(idServicio: number, idUsuario: number, fecha: string) {
+    const consulta = await this.conexion.query(`
+      SELECT s.id_servicio, s.estado, t.id_cliente, p.id_reparador
+      FROM servicio s
+      JOIN propuesta p ON p.id_propuesta = s.id_propuesta
+      JOIN trabajo t ON t.id_trabajo = p.id_trabajo
+      WHERE s.id_servicio = $1
+    `, [idServicio]);
+
+    const servicio = consulta.rows[0] as DatosServicio | undefined;
+
+    if (!servicio) {
+      throw new NotFoundException('Servicio no encontrado');
+    }
+
+    this.verificarParticipante(servicio, idUsuario);
+
+    if (!['programado', 'en_progreso'].includes(servicio.estado)) {
+      throw new BadRequestException('El servicio no esta activo');
+    }
+
+    const resultado = await this.conexion.query(`
+      WITH candidatos AS (
+        SELECT
+          g.inicio_local AT TIME ZONE 'America/La_Paz' AS inicio,
+          (g.inicio_local + interval '1 hour')
+            AT TIME ZONE 'America/La_Paz' AS fin
+        FROM disponibilidad d
+        CROSS JOIN LATERAL generate_series(
+          $2::date + d.hora_inicio,
+          $2::date + d.hora_fin - interval '1 hour',
+          interval '30 minutes'
+        ) AS g(inicio_local)
+        WHERE d.id_reparador = $1
+          AND d.dia_semana = EXTRACT(ISODOW FROM $2::date)
+      )
+      SELECT DISTINCT c.inicio, c.fin
+      FROM candidatos c
+      WHERE c.inicio > now()
+        AND NOT EXISTS (
+          SELECT 1
+          FROM visita v
+          JOIN servicio s ON s.id_servicio = v.id_servicio
+          JOIN propuesta p ON p.id_propuesta = s.id_propuesta
+          WHERE p.id_reparador = $1
+            AND v.estado = 'programada'
+            AND s.estado IN ('programado', 'en_progreso')
+            AND v.fecha_inicio < c.fin
+            AND (v.fecha_fin IS NULL OR v.fecha_fin > c.inicio)
+        )
+      ORDER BY c.inicio
+    `, [servicio.id_reparador, fecha]);
+
+    return resultado.rows;
+  }
+
   async listarVisitas(idUsuario: number) {
     const resultado = await this.conexion.query(`
       SELECT v.id_visita, v.id_servicio, v.fecha_inicio, v.fecha_fin, v.estado,

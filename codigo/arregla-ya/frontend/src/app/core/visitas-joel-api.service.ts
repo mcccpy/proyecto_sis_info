@@ -3,6 +3,11 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
 // Estas interfaces representan datos REALES de PostgreSQL.
+export interface HorarioLibre {
+  inicio: string;
+  fin: string;
+}
+
 export interface ServicioTecnico {
   id_servicio: number;
   estado: string;
@@ -50,6 +55,15 @@ export class VisitasJoelApiService {
   // firstValueFrom convierte la respuesta HTTP en una promesa para usar await.
   servicios(): Promise<ServicioTecnico[]> {
     return firstValueFrom(this.http.get<ServicioTecnico[]>(`${this.url}/servicios`));
+  }
+
+  horariosLibres(idServicio: number, fecha: string): Promise<HorarioLibre[]> {
+    return firstValueFrom(
+      this.http.get<HorarioLibre[]>(
+        `${this.url}/servicios/${idServicio}/horarios-libres`,
+        { params: { fecha } }
+      )
+    );
   }
 
   visitas(): Promise<VisitaTecnica[]> {

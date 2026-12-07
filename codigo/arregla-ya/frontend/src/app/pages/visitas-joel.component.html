@@ -31,13 +31,51 @@
       <p class="subtle">Usa un servicio activo que ya tenga una propuesta aceptada.</p>
       <form (ngSubmit)="programar()" class="visita-form">
         <label>Servicio
-          <select name="idServicio" [(ngModel)]="idServicio" required>
+          <select name="idServicio" [(ngModel)]="idServicio" (ngModelChange)="limpiarHorarios()" required>
             <option [ngValue]="0">Seleccionar servicio</option>
             @for (s of servicios(); track s.id_servicio) {
               <option [ngValue]="s.id_servicio">#{{ s.id_servicio }} · {{ s.titulo }}</option>
             }
           </select>
         </label>
+
+        <div style="grid-column: 1 / -1">
+          <h3>Consultar horarios disponibles</h3>
+
+          <label>Fecha de consulta
+            <input type="date" name="fechaConsulta"
+              [(ngModel)]="fechaConsulta"
+              (ngModelChange)="limpiarHorarios()">
+          </label>
+
+          <button type="button" class="btn btn-outline"
+            (click)="consultarHorarios()"
+            [disabled]="consultandoHorarios() || ocupado()">
+            {{ consultandoHorarios() ? 'Consultando...' : 'Buscar horarios libres' }}
+          </button>
+
+          <div class="visita-botones">
+            @for (h of horarios(); track h.inicio) {
+              <button type="button" class="btn btn-outline"
+                (click)="elegirHorario(h)"
+                [disabled]="ocupado()">
+                {{ h.inicio | date:'HH:mm':'-0400' }}
+                -
+                {{ h.fin | date:'HH:mm':'-0400' }}
+              </button>
+            }
+          </div>
+
+          @if (consultaRealizada() && horarios().length === 0) {
+            <p class="subtle">No hay horarios libres para esta fecha.</p>
+          }
+
+          <p class="subtle">
+            Horarios disponibles de una hora, expresados en hora de Bolivia.
+            El formulario inferior utiliza la hora local de tu dispositivo.
+          </p>
+        </div>
+
         <label>Fecha y hora de inicio
           <input type="datetime-local" name="inicioInicial" [(ngModel)]="inicioInicial" required>
         </label>

@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Headers, Param, ParseIntPipe, Patch, Post,
+  Body, Controller, Get, Headers, Param, ParseIntPipe, Patch, Post, Query,
 } from '@nestjs/common';
 import { SesionService } from '../../auth/sesion.service';
 import { ProgramarVisitaDto } from './dto/programar-visita.dto';
@@ -19,6 +19,18 @@ export class ReprogramacionController {
   @Get('servicios')
   servicios(@Headers('authorization') token?: string) {
     return this.servicio.listarServicios(this.sesion.verificar(token));
+  }
+
+
+  @Get('servicios/:id/horarios-libres')
+  horariosLibres(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('fecha') fecha: string,
+    @Headers('authorization') token?: string,
+  ) {
+    return this.servicio.horariosLibres(
+      id, this.sesion.verificar(token), fecha
+    );
   }
 
   @Get('visitas')

@@ -13,6 +13,22 @@ export class ReprogramacionService {
     return this.repositorio.listarServicios(idUsuario);
   }
 
+
+  horariosLibres(idServicio: number, idUsuario: number, fecha: string) {
+    if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+      throw new BadRequestException('Selecciona una fecha valida');
+    }
+
+    const dia = new Date(fecha + 'T00:00:00Z');
+
+    if (!Number.isFinite(dia.getTime()) ||
+        dia.toISOString().slice(0, 10) !== fecha) {
+      throw new BadRequestException('La fecha no existe');
+    }
+
+    return this.repositorio.horariosLibres(idServicio, idUsuario, fecha);
+  }
+
   listarVisitas(idUsuario: number) {
     return this.repositorio.listarVisitas(idUsuario);
   }
