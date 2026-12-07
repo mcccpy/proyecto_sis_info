@@ -136,6 +136,7 @@ export class ReprogramacionRepository implements OnModuleDestroy {
       if (!['programado', 'en_progreso'].includes(String(confirmado.rows[0]?.estado))) {
         throw new BadRequestException('El servicio ya no esta activo');
       }
+      await this.verificarDisponibilidad(cliente, servicio.id_reparador, inicio, fin);
       await this.verificarChoque(cliente, servicio.id_reparador, 0, inicio, fin);
 
       const resultado = await cliente.query(`
@@ -170,6 +171,7 @@ export class ReprogramacionRepository implements OnModuleDestroy {
       }
 
       // La validacion se repetira al aprobar, porque otra visita puede crearse entretanto.
+      await this.verificarDisponibilidad(cliente, visita!.id_reparador, inicio, fin);
       await this.verificarChoque(cliente, visita!.id_reparador, idVisita, inicio, fin);
 
       try {
@@ -233,6 +235,9 @@ export class ReprogramacionRepository implements OnModuleDestroy {
         if (solicitud.fecha_nueva_inicio.getTime() <= Date.now()) {
           throw new BadRequestException('El nuevo horario ya quedo en el pasado');
         }
+        await this.verificarDisponibilidad(cliente, visita!.id_reparador,
+          solicitud.fecha_nueva_inicio, solicitud.fecha_nueva_fin);
+
         await this.verificarChoque(cliente, visita!.id_reparador, idVisita,
           solicitud.fecha_nueva_inicio, solicitud.fecha_nueva_fin);
         await cliente.query(`
@@ -280,6 +285,51 @@ export class ReprogramacionRepository implements OnModuleDestroy {
 
   // A y B se superponen si A.inicio < B.fin Y A.fin > B.inicio.
   // Excluimos la misma visita: cambiar su horario no debe contarse como choque.
+
+  private async verificarDisponibilidad(
+    cliente: PoolClient,
+    idReparador: number,
+    inicio: Date,
+    fin: Date,
+  ): Promise<void> {
+
+    const resultado = await cliente.query(`
+      WITH horario AS (
+        SELECT
+          $2::timestamptz AT TIME ZONE 'America/La_Paz' AS inicio,
+          $3::timestamptz AT TIME ZONE 'America/La_Paz' AS fin
+      )
+      SELECT
+        EXISTS (
+          SELECT 1 FROM disponibilidad
+          WHERE id_reparador = $1
+        ) AS configurado,
+
+        EXISTS (
+          SELECT 1
+          FROM disponibilidad d
+          CROSS JOIN horario h
+          WHERE d.id_reparador = $1
+            AND d.dia_semana = EXTRACT(ISODOW FROM h.inicio)
+            AND h.inicio::date = h.fin::date
+            AND h.inicio::time >= d.hora_inicio
+            AND h.fin::time <= d.hora_fin
+        ) AS permitido
+    `, [idReparador, inicio, fin]);
+
+    if (!resultado.rows[0]?.configurado) {
+      throw new BadRequestException(
+        'El trabajador no ha configurado su disponibilidad'
+      );
+    }
+
+    if (!resultado.rows[0]?.permitido) {
+      throw new BadRequestException(
+        'El horario seleccionado esta fuera de la disponibilidad del trabajador'
+      );
+    }
+  }
+
   private async verificarChoque(cliente: PoolClient, idReparador: number,
                                 idVisita: number, inicio: Date, fin: Date) {
     const resultado = await cliente.query(`
