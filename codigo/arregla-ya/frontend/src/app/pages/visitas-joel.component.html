@@ -2,7 +2,7 @@
   <div class="page-top">
     <div>
       <span class="kicker">DEFENSA INDIVIDUAL · JOEL TORRICO</span>
-      <h1>Reprogramación de visitas técnicas</h1>
+      <h1>Gestión de visitas técnicas</h1>
       <p class="subtle">Solicita cambios, revisa conflictos y consulta el historial real.</p>
     </div>
   </div>
@@ -72,7 +72,7 @@
 
           <p class="subtle">
             Horarios disponibles de una hora, expresados en hora de Bolivia.
-            El formulario inferior utiliza la hora local de tu dispositivo.
+            El formulario inferior también utiliza la hora de Bolivia.
           </p>
         </div>
 
@@ -92,14 +92,59 @@
     </section>
 
     <section class="panel visitas-panel">
-      <h2>2. Mis visitas técnicas</h2>
-      @for (v of visitas(); track v.id_visita) {
+      <h2>2. Resumen y calendario semanal</h2>
+      <p class="subtle">Totales de todas tus visitas, sin aplicar filtros.</p>
+      <div class="visita-grid">
+        <div class="resumen-visita">Programadas <strong>{{ resumen().programadas }}</strong></div>
+        <div class="resumen-visita">Realizadas <strong>{{ resumen().realizadas }}</strong></div>
+        <div class="resumen-visita">Canceladas <strong>{{ resumen().canceladas }}</strong></div>
+      </div>
+      <div class="visita-botones">
+        <button type="button" class="btn btn-outline" (click)="moverSemana(-1)">Semana anterior</button>
+        <button type="button" class="btn btn-outline" (click)="semanaActual()">Esta semana</button>
+        <button type="button" class="btn btn-outline" (click)="moverSemana(1)">Semana siguiente</button>
+      </div>
+      <p><strong>Desde {{ semanaInicio() }}</strong> · Hora de Bolivia</p>
+      <div class="agenda">
+        @for (dia of diasSemana(); track dia.fecha) {
+          <div class="agenda-dia">
+            <strong>{{ dia.nombre }} · {{ dia.fecha.slice(8) }}/{{ dia.fecha.slice(5,7) }}</strong>
+            @for (v of dia.visitas; track v.id_visita) {
+              <div class="agenda-item" [class.realizada]="v.estado === 'realizada'" [class.cancelada]="v.estado === 'cancelada'">
+                {{ v.fecha_inicio | date:'HH:mm':'-0400' }} – {{ v.fecha_fin | date:'HH:mm':'-0400' }}
+                <div>{{ v.titulo }}</div><small>{{ v.estado }}</small>
+              </div>
+            } @empty { <p class="subtle">Sin visitas</p> }
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="panel visitas-panel">
+      <h2>3. Mis visitas técnicas</h2>
+      <div class="visita-form">
+        <label>Estado
+          <select [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)">
+            <option value="">Todos</option>
+            <option value="programada">Programadas</option>
+            <option value="realizada">Realizadas</option>
+            <option value="cancelada">Canceladas</option>
+          </select>
+        </label>
+        <label>Fecha
+          <input type="date" [ngModel]="filtroFecha()" (ngModelChange)="filtroFecha.set($event)">
+        </label>
+        <div class="visita-botones">
+          <button type="button" class="btn btn-outline" (click)="filtroEstado.set(''); filtroFecha.set('')">Limpiar filtros</button>
+        </div>
+      </div>
+      @for (v of visitasFiltradas(); track v.id_visita) {
         <article class="visita-card">
           <h3>Visita #{{ v.id_visita }} · {{ v.titulo }}</h3>
           <div class="visita-grid">
             <div>
-              <p><strong>Inicio:</strong> {{ v.fecha_inicio | date:'dd/MM/yyyy HH:mm' }}</p>
-              <p><strong>Fin:</strong> {{ v.fecha_fin | date:'dd/MM/yyyy HH:mm' }}</p>
+              <p><strong>Inicio:</strong> {{ v.fecha_inicio | date:'dd/MM/yyyy HH:mm':'-0400' }}</p>
+              <p><strong>Fin:</strong> {{ v.fecha_fin | date:'dd/MM/yyyy HH:mm':'-0400' }}</p>
             </div>
             <div>
               <p><strong>Estado:</strong> {{ v.estado }}</p>
@@ -107,7 +152,11 @@
               <p><strong>Trabajador:</strong> {{ v.nombre_reparador }}</p>
             </div>
           </div>
-          <button class="btn btn-outline" type="button" (click)="abrirHistorial(v.id_visita)">
+          @if (v.motivo_cancelacion) {
+            <p><strong>Motivo de cancelación:</strong> {{ v.motivo_cancelacion }}</p>
+            <p><strong>Cancelada el:</strong> {{ v.fecha_cancelacion | date:'dd/MM/yyyy HH:mm':'-0400' }}</p>
+          }
+          <button class="btn btn-outline" type="button" (click)="abrirHistorial(v.id_visita)" [disabled]="ocupado() || cargando()">
             {{ seleccionada() === v.id_visita ? 'Ocultar historial' : 'Ver historial y reprogramar' }}
           </button>
 
@@ -115,6 +164,26 @@
             @if (v.estado === 'programada' && (v.estado_servicio === 'programado' || v.estado_servicio === 'en_progreso')) {
               <h3 style="margin-top:18px">Solicitar nueva fecha</h3>
               <form (ngSubmit)="solicitar(v.id_visita)" class="visita-form">
+                <div style="grid-column: 1 / -1">
+                  <label>Fecha de reprogramación
+                    <input type="date" name="fechaReprogramacion" [(ngModel)]="fechaReprogramacion"
+                      (ngModelChange)="limpiarReprogramacion()" [disabled]="ocupado()">
+                  </label>
+                  <button type="button" class="btn btn-outline" (click)="consultarReprogramacion(v.id_visita)"
+                    [disabled]="buscandoReprogramacion() || ocupado()">
+                    {{ buscandoReprogramacion() ? 'Consultando...' : 'Buscar horarios para reprogramar' }}
+                  </button>
+                  <div class="visita-botones">
+                    @for (h of horariosReprogramacion(); track h.inicio) {
+                      <button type="button" class="btn btn-outline" (click)="elegirReprogramacion(h)" [disabled]="ocupado()">
+                        {{ h.inicio | date:'HH:mm':'-0400' }} – {{ h.fin | date:'HH:mm':'-0400' }}
+                      </button>
+                    }
+                  </div>
+                  @if (reprogramacionConsultada() && horariosReprogramacion().length === 0) {
+                    <p class="subtle">No hay horarios libres distintos al actual.</p>
+                  }
+                </div>
                 <label>Nuevo inicio
                   <input type="datetime-local" name="nuevoInicio" [(ngModel)]="nuevoInicio" required>
                 </label>
@@ -130,18 +199,32 @@
               </form>
             }
 
-            <h3 style="margin-top:22px">3. Historial de reprogramaciones</h3>
+            @if (v.estado === 'programada') {
+              <form (ngSubmit)="cancelarVisita(v.id_visita)" class="visita-form cancelar-form">
+                <label>Motivo de cancelación
+                  <textarea name="motivoCancelacion" [(ngModel)]="motivoCancelacion"
+                    minlength="5" maxlength="500" required rows="2"></textarea>
+                </label>
+                <div class="visita-botones">
+                  <button type="submit" class="btn btn-outline" [disabled]="ocupado() || motivoCancelacion.trim().length < 5">
+                    Cancelar visita y liberar horario
+                  </button>
+                </div>
+              </form>
+              <p class="subtle">Cancelar una visita no cancela el servicio ni modifica sus pagos.</p>
+            }
+            <h3 style="margin-top:22px">Historial de reprogramaciones</h3>
             @for (h of historial(); track h.id_reprogramacion) {
               <div class="historial-item">
                 <p><strong>Solicitud #{{ h.id_reprogramacion }} · {{ h.estado }}</strong></p>
-                <p>Solicitó: {{ h.nombre_solicitante }} · {{ h.fecha_solicitud | date:'dd/MM/yyyy HH:mm' }}</p>
-                <p>Horario anterior: {{ h.fecha_anterior_inicio | date:'dd/MM/yyyy HH:mm' }}
-                  – {{ h.fecha_anterior_fin | date:'HH:mm' }}</p>
-                <p>Horario propuesto: {{ h.fecha_nueva_inicio | date:'dd/MM/yyyy HH:mm' }}
-                  – {{ h.fecha_nueva_fin | date:'HH:mm' }}</p>
+                <p>Solicitó: {{ h.nombre_solicitante }} · {{ h.fecha_solicitud | date:'dd/MM/yyyy HH:mm':'-0400' }}</p>
+                <p>Horario anterior: {{ h.fecha_anterior_inicio | date:'dd/MM/yyyy HH:mm':'-0400' }}
+                  – {{ h.fecha_anterior_fin | date:'HH:mm':'-0400' }}</p>
+                <p>Horario propuesto: {{ h.fecha_nueva_inicio | date:'dd/MM/yyyy HH:mm':'-0400' }}
+                  – {{ h.fecha_nueva_fin | date:'HH:mm':'-0400' }}</p>
                 <p>Motivo: {{ h.motivo }}</p>
                 @if (h.nombre_revisor) {
-                  <p>Respondió: {{ h.nombre_revisor }} · {{ h.fecha_respuesta | date:'dd/MM/yyyy HH:mm' }}</p>
+                  <p>Respondió: {{ h.nombre_revisor }} · {{ h.fecha_respuesta | date:'dd/MM/yyyy HH:mm':'-0400' }}</p>
                 }
                 <!-- El mismo solicitante NO puede responder su propia solicitud. -->
                 @if (h.estado === 'pendiente' && h.id_solicitante !== auth.usuario()?.id) {
@@ -153,6 +236,9 @@
                 @if (h.estado === 'pendiente' && h.id_solicitante === auth.usuario()?.id) {
                   <p class="muted">Esperando respuesta de la otra persona.</p>
                 }
+                @if (h.estado === 'cancelada') {
+                  <p class="muted">Solicitud cerrada porque se canceló la visita.</p>
+                }
               </div>
             } @empty {
               <p class="subtle">Esta visita aún no tiene reprogramaciones.</p>
@@ -160,7 +246,7 @@
           }
         </article>
       } @empty {
-        <div class="empty">Todavía no tienes visitas. Puedes programar una arriba.</div>
+        <div class="empty">No hay visitas que coincidan. Puedes cambiar los filtros o programar una arriba.</div>
       }
     </section>
   }

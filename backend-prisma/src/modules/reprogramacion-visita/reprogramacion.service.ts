@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { ProgramarVisitaDto } from './dto/programar-visita.dto';
 import { SolicitarReprogramacionDto } from './dto/solicitar-reprogramacion.dto';
 import { ResponderReprogramacionDto } from './dto/responder-reprogramacion.dto';
+import { CancelarVisitaDto } from './dto/cancelar-visita.dto';
 import { ReprogramacionRepository } from './reprogramacion.repository';
 
 // El SERVICE contiene validaciones faciles de entender y coordina el repository.
@@ -15,7 +16,25 @@ export class ReprogramacionService {
 
 
   horariosLibres(idServicio: number, idUsuario: number, fecha: string) {
-    if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+    this.validarFechaConsulta(fecha);
+    return this.repositorio.horariosLibres(idServicio, idUsuario, fecha);
+  }
+
+  horariosReprogramacion(idVisita: number, idUsuario: number, fecha: string) {
+    this.validarFechaConsulta(fecha);
+    return this.repositorio.horariosReprogramacion(idVisita, idUsuario, fecha);
+  }
+
+  cancelar(idVisita: number, idUsuario: number, datos: CancelarVisitaDto) {
+    const motivo = typeof datos?.motivo === 'string' ? datos.motivo.trim() : '';
+    if (motivo.length < 5 || motivo.length > 500) {
+      throw new BadRequestException('El motivo debe tener entre 5 y 500 caracteres');
+    }
+    return this.repositorio.cancelarVisita(idVisita, idUsuario, motivo);
+  }
+
+  private validarFechaConsulta(fecha: string) {
+    if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
       throw new BadRequestException('Selecciona una fecha valida');
     }
 
@@ -26,7 +45,6 @@ export class ReprogramacionService {
       throw new BadRequestException('La fecha no existe');
     }
 
-    return this.repositorio.horariosLibres(idServicio, idUsuario, fecha);
   }
 
   listarVisitas(idUsuario: number) {

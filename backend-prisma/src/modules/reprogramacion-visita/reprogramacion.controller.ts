@@ -5,6 +5,7 @@ import { SesionService } from '../../auth/sesion.service';
 import { ProgramarVisitaDto } from './dto/programar-visita.dto';
 import { SolicitarReprogramacionDto } from './dto/solicitar-reprogramacion.dto';
 import { ResponderReprogramacionDto } from './dto/responder-reprogramacion.dto';
+import { CancelarVisitaDto } from './dto/cancelar-visita.dto';
 import { ReprogramacionService } from './reprogramacion.service';
 
 // CONTROLLER: recibe HTTP y pide al servicio realizar la accion.
@@ -36,6 +37,20 @@ export class ReprogramacionController {
   @Get('visitas')
   visitas(@Headers('authorization') token?: string) {
     return this.servicio.listarVisitas(this.sesion.verificar(token));
+  }
+
+  @Get('visitas/:id/horarios-libres')
+  horariosReprogramacion(@Param('id', ParseIntPipe) id: number,
+                        @Query('fecha') fecha: string,
+                        @Headers('authorization') token?: string) {
+    return this.servicio.horariosReprogramacion(id, this.sesion.verificar(token), fecha);
+  }
+
+  @Patch('visitas/:id/cancelar')
+  cancelar(@Param('id', ParseIntPipe) id: number,
+           @Headers('authorization') token: string | undefined,
+           @Body() datos: CancelarVisitaDto) {
+    return this.servicio.cancelar(id, this.sesion.verificar(token), datos);
   }
 
   @Get('visitas/:id/historial')

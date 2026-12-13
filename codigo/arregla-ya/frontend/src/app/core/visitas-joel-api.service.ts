@@ -28,6 +28,9 @@ export interface VisitaTecnica {
   id_reparador: number;
   nombre_cliente: string;
   nombre_reparador: string;
+  motivo_cancelacion?: string | null;
+  fecha_cancelacion?: string | null;
+  id_cancelado_por?: number | null;
 }
 
 export interface HistorialVisita {
@@ -42,7 +45,7 @@ export interface HistorialVisita {
   fecha_nueva_inicio: string;
   fecha_nueva_fin: string;
   motivo: string;
-  estado: 'pendiente' | 'aprobada' | 'rechazada';
+  estado: 'pendiente' | 'aprobada' | 'rechazada' | 'cancelada';
   fecha_solicitud: string;
   fecha_respuesta: string | null;
 }
@@ -64,6 +67,16 @@ export class VisitasJoelApiService {
         { params: { fecha } }
       )
     );
+  }
+
+  horariosReprogramacion(idVisita: number, fecha: string): Promise<HorarioLibre[]> {
+    return firstValueFrom(this.http.get<HorarioLibre[]>(
+      `${this.url}/visitas/${idVisita}/horarios-libres`, { params: { fecha } }
+    ));
+  }
+
+  cancelar(idVisita: number, motivo: string) {
+    return firstValueFrom(this.http.patch(`${this.url}/visitas/${idVisita}/cancelar`, { motivo }));
   }
 
   visitas(): Promise<VisitaTecnica[]> {

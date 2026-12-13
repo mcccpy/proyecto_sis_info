@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -29,6 +29,13 @@ import {
     .visita-exito { background: #eefbea; color: #245e23; }
     .historial-item { padding: 12px 0; border-bottom: 1px solid #ddd; }
     .muted { opacity: .75; }
+    .agenda { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 14px; }
+    .agenda-dia, .resumen-visita { border: 1px solid #d4d6e7; border-radius: 10px; padding: 12px; background: white; color: #151936; }
+    .agenda-item { border-left: 4px solid #6941c6; margin-top: 8px; padding: 6px; background: #f4f2ff; overflow-wrap: anywhere; }
+    .agenda-item.realizada { border-color: #26803b; }
+    .agenda-item.cancelada { border-color: #b42939; }
+    .resumen-visita strong { display: block; font-size: 1.5rem; }
+    .cancelar-form { margin-top: 16px; border-top: 1px solid #ddd; padding-top: 12px; }
   `],
 })
 export class VisitasJoelComponent implements OnInit {
@@ -44,6 +51,52 @@ export class VisitasJoelComponent implements OnInit {
   ocupado = signal(false);
   error = signal('');
   exito = signal('');
+
+  filtroEstado = signal('');
+  filtroFecha = signal('');
+  semanaInicio = signal(this.inicioSemana(this.fechaLocal(new Date().toISOString()).slice(0, 10)));
+  resumen = computed(() => ({
+    programadas: this.visitas().filter(v => v.estado === 'programada').length,
+    realizadas: this.visitas().filter(v => v.estado === 'realizada').length,
+    canceladas: this.visitas().filter(v => v.estado === 'cancelada').length,
+  }));
+  visitasFiltradas = computed(() => this.visitas().filter(v =>
+    (!this.filtroEstado() || v.estado === this.filtroEstado()) &&
+    (!this.filtroFecha() || this.fechaLocal(v.fecha_inicio).slice(0, 10) === this.filtroFecha())
+  ));
+  diasSemana = computed(() => ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((nombre, i) => {
+    const fecha = this.sumarDias(this.semanaInicio(), i);
+    const visitas = this.visitas().filter(v => this.fechaLocal(v.fecha_inicio).slice(0, 10) === fecha)
+      .sort((a,b) => new Date(a.fecha_inicio).getTime() - new Date(b.fecha_inicio).getTime());
+    return { nombre, fecha, visitas };
+  }));
+
+  fechaReprogramacion = '';
+  horariosReprogramacion = signal<HorarioLibre[]>([]);
+  buscandoReprogramacion = signal(false);
+  reprogramacionConsultada = signal(false);
+  private numeroReprogramacion = 0;
+  private numeroHistorial = 0;
+  motivoCancelacion = '';
+
+  private sumarDias(fecha: string, dias: number): string {
+    const valor = new Date(fecha + 'T00:00:00Z');
+    valor.setUTCDate(valor.getUTCDate() + dias);
+    return valor.toISOString().slice(0, 10);
+  }
+
+  private inicioSemana(fecha: string): string {
+    const dia = new Date(fecha + 'T00:00:00Z').getUTCDay();
+    return this.sumarDias(fecha, -((dia + 6) % 7));
+  }
+
+  moverSemana(direccion: number) {
+    this.semanaInicio.update(fecha => this.sumarDias(fecha, direccion * 7));
+  }
+
+  semanaActual() {
+    this.semanaInicio.set(this.inicioSemana(this.fechaLocal(new Date().toISOString()).slice(0, 10)));
+  }
 
   // Campos del formulario para crear una primera visita.
   horarios = signal<HorarioLibre[]>([]);
@@ -77,8 +130,11 @@ export class VisitasJoelComponent implements OnInit {
       // Ambos listados vienen de PostgreSQL, no de arrays de prueba.
       this.servicios.set(await this.api.servicios());
       this.visitas.set(await this.api.visitas());
-      if (this.seleccionada() !== null) {
-        this.historial.set(await this.api.historial(this.seleccionada()!));
+      const id = this.seleccionada();
+      if (id !== null) {
+        const numero = ++this.numeroHistorial;
+        const historial = await this.api.historial(id);
+        if (numero === this.numeroHistorial) this.historial.set(historial);
       }
     } catch (error) {
       this.error.set(mensajeError(error));
@@ -87,9 +143,9 @@ export class VisitasJoelComponent implements OnInit {
     }
   }
 
-  // datetime-local usa hora local; toISOString() envia la hora con zona UTC.
+  // Los formularios y la agenda usan siempre la hora de Bolivia (UTC-4).
   private aIso(valor: string): string {
-    const fecha = new Date(valor);
+    const fecha = new Date(valor + '-04:00');
     if (!valor || !Number.isFinite(fecha.getTime())) {
       throw new Error('Debes seleccionar fecha y hora validas');
     }
@@ -147,7 +203,7 @@ export class VisitasJoelComponent implements OnInit {
   private fechaLocal(valor: string): string {
     const fecha = new Date(valor);
     const local = new Date(
-      fecha.getTime() - fecha.getTimezoneOffset() * 60000
+      fecha.getTime() - 4 * 60 * 60 * 1000
     );
 
     return local.toISOString().slice(0, 16);
@@ -175,20 +231,79 @@ export class VisitasJoelComponent implements OnInit {
     }
   }
 
+  limpiarReprogramacion() {
+    this.numeroReprogramacion++;
+    this.horariosReprogramacion.set([]);
+    this.reprogramacionConsultada.set(false);
+    this.buscandoReprogramacion.set(false);
+    this.nuevoInicio = ''; this.nuevoFin = '';
+  }
+
+  async consultarReprogramacion(idVisita: number) {
+    this.limpiarReprogramacion();
+    this.error.set('');
+    if (!this.fechaReprogramacion) {
+      this.error.set('Selecciona una fecha para reprogramar');
+      return;
+    }
+    const numero = this.numeroReprogramacion;
+    this.buscandoReprogramacion.set(true);
+    try {
+      const horarios = await this.api.horariosReprogramacion(idVisita, this.fechaReprogramacion);
+      if (numero === this.numeroReprogramacion && this.seleccionada() === idVisita) {
+        this.horariosReprogramacion.set(horarios);
+        this.reprogramacionConsultada.set(true);
+      }
+    } catch (error) {
+      if (numero === this.numeroReprogramacion) this.error.set(this.mensaje(error));
+    } finally {
+      if (numero === this.numeroReprogramacion) this.buscandoReprogramacion.set(false);
+    }
+  }
+
+  elegirReprogramacion(h: HorarioLibre) {
+    this.nuevoInicio = this.fechaLocal(h.inicio);
+    this.nuevoFin = this.fechaLocal(h.fin);
+  }
+
+  async cancelarVisita(idVisita: number) {
+    this.error.set(''); this.exito.set('');
+    const motivo = this.motivoCancelacion.trim();
+    if (motivo.length < 5 || motivo.length > 500) {
+      this.error.set('Escribe un motivo de 5 a 500 caracteres');
+      return;
+    }
+    this.ocupado.set(true);
+    try {
+      await this.api.cancelar(idVisita, motivo);
+      this.motivoCancelacion = '';
+      this.limpiarHorarios(); this.limpiarReprogramacion();
+      await this.cargarDatos();
+      this.exito.set('Visita cancelada. Su horario queda libre si no existe otra reserva.');
+    } catch (error) {
+      this.error.set(this.mensaje(error));
+    } finally {
+      this.ocupado.set(false);
+    }
+  }
+
   // Abrimos el historial de una visita. Contiene tambien las solicitudes pendientes.
   async abrirHistorial(idVisita: number) {
     this.error.set(''); this.exito.set('');
+    const numero = ++this.numeroHistorial;
+    this.limpiarReprogramacion();
+    this.fechaReprogramacion = ''; this.motivo = ''; this.motivoCancelacion = '';
+    this.historial.set([]);
     if (this.seleccionada() === idVisita) {
       this.seleccionada.set(null);
-      this.historial.set([]);
       return;
     }
     this.seleccionada.set(idVisita);
-    this.nuevoInicio = ''; this.nuevoFin = ''; this.motivo = '';
     try {
-      this.historial.set(await this.api.historial(idVisita));
+      const historial = await this.api.historial(idVisita);
+      if (numero === this.numeroHistorial) this.historial.set(historial);
     } catch (error) {
-      this.error.set(mensajeError(error));
+      if (numero === this.numeroHistorial) this.error.set(mensajeError(error));
     }
   }
 
@@ -199,7 +314,7 @@ export class VisitasJoelComponent implements OnInit {
       await this.api.solicitar(idVisita,
         this.aIso(this.nuevoInicio), this.aIso(this.nuevoFin), this.motivo.trim());
       this.exito.set('Solicitud enviada. La otra persona debe responder.');
-      this.nuevoInicio = ''; this.nuevoFin = ''; this.motivo = '';
+      this.limpiarReprogramacion(); this.motivo = '';
       this.historial.set(await this.api.historial(idVisita));
     } catch (error) {
       this.error.set(this.mensaje(error));
@@ -214,6 +329,7 @@ export class VisitasJoelComponent implements OnInit {
     try {
       await this.api.responder(idSolicitud, decision);
       this.exito.set(decision === 'aprobar' ? 'Horario actualizado.' : 'Solicitud rechazada.');
+      this.limpiarHorarios(); this.limpiarReprogramacion();
       await this.cargarDatos();
     } catch (error) {
       this.error.set(this.mensaje(error));

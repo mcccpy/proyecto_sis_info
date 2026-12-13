@@ -99,7 +99,21 @@ export class ReprogramacionRepository implements OnModuleDestroy {
       throw new BadRequestException('El servicio no esta activo');
     }
 
-    const resultado = await this.conexion.query(`
+    return this.consultarHorariosTrabajador(servicio.id_reparador, fecha, null);
+  }
+
+  async horariosReprogramacion(idVisita: number, idUsuario: number, fecha: string) {
+    const consulta = await this.conexion.query(CONSULTA_VISITA, [idVisita]);
+    const visita = consulta.rows[0] as DatosVisita | undefined;
+    this.verificarParticipante(visita, idUsuario);
+    this.validarVisitaActiva(visita!);
+    const horarios = await this.consultarHorariosTrabajador(visita!.id_reparador, fecha, idVisita);
+    return horarios.filter(h => h.inicio.getTime() !== visita!.fecha_inicio.getTime() ||
+      h.fin.getTime() !== visita!.fecha_fin?.getTime());
+  }
+
+  private async consultarHorariosTrabajador(idReparador: number, fecha: string, excluirVisita: number | null) {
+    const resultado = await this.conexion.query<{ inicio: Date; fin: Date }>(`
       WITH candidatos AS (
         SELECT
           g.inicio_local AT TIME ZONE 'America/La_Paz' AS inicio,
@@ -123,13 +137,14 @@ export class ReprogramacionRepository implements OnModuleDestroy {
           JOIN servicio s ON s.id_servicio = v.id_servicio
           JOIN propuesta p ON p.id_propuesta = s.id_propuesta
           WHERE p.id_reparador = $1
+            AND ($3::integer IS NULL OR v.id_visita <> $3)
             AND v.estado = 'programada'
             AND s.estado IN ('programado', 'en_progreso')
             AND v.fecha_inicio < c.fin
             AND (v.fecha_fin IS NULL OR v.fecha_fin > c.inicio)
         )
       ORDER BY c.inicio
-    `, [servicio.id_reparador, fecha]);
+    `, [idReparador, fecha, excluirVisita]);
 
     return resultado.rows;
   }
@@ -137,6 +152,7 @@ export class ReprogramacionRepository implements OnModuleDestroy {
   async listarVisitas(idUsuario: number) {
     const resultado = await this.conexion.query(`
       SELECT v.id_visita, v.id_servicio, v.fecha_inicio, v.fecha_fin, v.estado,
+             v.motivo_cancelacion, v.fecha_cancelacion, v.id_cancelado_por,
              s.estado AS estado_servicio, t.titulo, t.id_cliente, p.id_reparador,
              cliente.nombre AS nombre_cliente, reparador.nombre AS nombre_reparador
       FROM visita v
@@ -310,6 +326,31 @@ export class ReprogramacionRepository implements OnModuleDestroy {
         RETURNING *
       `, [nuevoEstado, idUsuario, idSolicitud]);
       return guardada.rows[0];
+    });
+  }
+
+  // Cancelar una visita no cancela el servicio ni modifica pagos.
+  cancelarVisita(idVisita: number, idUsuario: number, motivo: string) {
+    return this.enTransaccion(async (cliente) => {
+      const inicial = (await cliente.query(CONSULTA_VISITA, [idVisita])).rows[0] as DatosVisita | undefined;
+      this.verificarParticipante(inicial, idUsuario);
+      await this.bloquearTrabajador(cliente, inicial!.id_reparador);
+      const visita = (await cliente.query(CONSULTA_VISITA + ' FOR UPDATE OF v', [idVisita])).rows[0] as DatosVisita | undefined;
+      this.verificarParticipante(visita, idUsuario);
+      if (visita!.estado !== 'programada') {
+        throw new ConflictException('Solo se pueden cancelar visitas programadas');
+      }
+      const resultado = await cliente.query(`
+        UPDATE visita SET estado = 'cancelada', motivo_cancelacion = $2,
+          id_cancelado_por = $3, fecha_cancelacion = now()
+        WHERE id_visita = $1 RETURNING *
+      `, [idVisita, motivo, idUsuario]);
+      // Cerrar solicitudes pendientes sin borrar el historial.
+      await cliente.query(`
+        UPDATE reprogramacion_visita SET estado = 'cancelada', fecha_respuesta = now(), id_revisor = NULL
+        WHERE id_visita = $1 AND estado = 'pendiente'
+      `, [idVisita]);
+      return resultado.rows[0];
     });
   }
 
