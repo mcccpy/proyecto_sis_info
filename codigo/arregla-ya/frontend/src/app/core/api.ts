@@ -144,6 +144,10 @@ export class AuthService {
 
     usuario = signal<Usuario | null>(this.leerUsuario());
 
+    // Evita comprobaciones simultáneas y descarta respuestas de sesiones anteriores.
+    private comprobacionSesion: Promise<boolean> | null = null;
+    private versionSesion = 0;
+
     // --------------------------------------
     // 5.1 LEER USUARIO GUARDADO
     // --------------------------------------
@@ -222,6 +226,9 @@ export class AuthService {
         token: string;
         usuario: Usuario;
     }) {
+        this.versionSesion++;
+        this.comprobacionSesion = null;
+
         localStorage.setItem('ay_token', respuesta.token);
 
         localStorage.setItem(
@@ -236,23 +243,46 @@ export class AuthService {
     // 5.5 COMPROBAR SESION
     // --------------------------------------
 
-    async comprobar() {
+    async comprobar(): Promise<boolean> {
         if (typeof localStorage === 'undefined') {
-            return;
+            return false;
+        }
+
+        // Si ya existe una comprobación en curso, reutilizamos su resultado.
+        if (this.comprobacionSesion) {
+            return this.comprobacionSesion;
         }
 
         const token = localStorage.getItem('ay_token');
 
         if (!token) {
-            return;
+            this.salir();
+            return false;
         }
 
+        const versionActual = this.versionSesion;
+        const solicitud = this.verificarSesion(versionActual);
+        this.comprobacionSesion = solicitud;
+
+        try {
+            return await solicitud;
+        } finally {
+            if (this.comprobacionSesion === solicitud) {
+                this.comprobacionSesion = null;
+            }
+        }
+    }
+
+    private async verificarSesion(version: number): Promise<boolean> {
         try {
             const usuario = await firstValueFrom(
-                this.http.get<Usuario>(
-                    `${API_URL}/auth/perfil`
-                )
+                this.http.get<Usuario>(`${API_URL}/auth/perfil`)
             );
+
+            // Una respuesta antigua no debe restaurar una sesión cerrada o reemplazada.
+            if (version !== this.versionSesion) {
+                return false;
+            }
 
             this.usuario.set(usuario);
 
@@ -260,8 +290,14 @@ export class AuthService {
                 'ay_usuario',
                 JSON.stringify(usuario)
             );
+
+            return true;
         } catch {
-            this.salir();
+            if (version === this.versionSesion) {
+                this.salir();
+            }
+
+            return false;
         }
     }
 
@@ -270,6 +306,9 @@ export class AuthService {
     // --------------------------------------
 
     salir() {
+        this.versionSesion++;
+        this.comprobacionSesion = null;
+
         if (typeof localStorage !== 'undefined') {
             localStorage.removeItem('ay_token');
             localStorage.removeItem('ay_usuario');

@@ -75,7 +75,8 @@ class HealthController {
         Calificacion
       ],
 
-      synchronize: true, // SOLO DESARROLLO LOCAL
+      // Nunca modificar automáticamente el esquema de una base de producción.
+      synchronize: process.env.NODE_ENV !== 'production',
       retryAttempts: 3,
       retryDelay: 1000
     }),
