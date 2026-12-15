@@ -1,0 +1,326 @@
+﻿=== modules\reclamo\reclamo.repository.ts (20..40) ===
+  20: 
+  21:   /** Lista reclamos con historial, reclamante y servicio asociado. */
+  22:   findAll() {
+  23:     return this.prisma.db.orm.public.Reclamo.include('reclamoAccions')
+  24:       .include('usuario')
+  25:       .include('servicio')
+  26:       .orderBy((reclamo) => reclamo.fechaCreacion.desc())
+  27:       .all();
+  28:   }
+  29: 
+  30:   /** Lista los reclamos de un servicio junto a su historial administrativo. */
+  31:   findByServicio(id_servicio: number) {
+  32:     return this.prisma.db.orm.public.Reclamo.where({
+  33:       idServicio: id_servicio,
+  34:     })
+  35:       .include('reclamoAccions')
+  36:       .orderBy((reclamo) => reclamo.fechaCreacion.desc())
+  37:       .all();
+  38:   }
+  39: 
+  40:   /** Lista la bandeja priorizando reclamos activos y luego los ya resueltos. */
+=== modules\reclamo\reclamo.repository.ts (100..125) ===
+ 100:     });
+ 101:   }
+ 102: 
+ 103:   /** Construye la consulta con los datos relacionados que requiere el panel. */
+ 104:   private crearConsultaBandejaAdmin() {
+ 105:     return this.prisma.db.orm.public.Reclamo.include(
+ 106:       'reclamoAccions',
+ 107:       (acciones) =>
+ 108:         acciones.select('idReclamo', 'idSoporte', 'descripcion', 'fechaAccion'),
+ 109:     )
+ 110:       .include('usuario', (usuario_reclamante) =>
+ 111:         usuario_reclamante.select('idUsuario', 'nombre', 'email'),
+ 112:       )
+ 113:       .include('servicio', (servicio) =>
+ 114:         servicio.include('propuesta', (propuesta) =>
+ 115:           propuesta.include('trabajo', (trabajo) =>
+ 116:             trabajo.select('idTrabajo', 'titulo'),
+ 117:           ),
+ 118:         ),
+ 119:       );
+ 120:   }
+ 121: }
+=== modules\servicio\servicio.repository.ts (25..55) ===
+  25: 
+  26:   /** Lista servicios y las relaciones previstas para el panel de consulta. */
+  27:   findAll() {
+  28:     return this.prisma.db.orm.public.Servicio.include(
+  29:       'propuesta',
+  30:       (propuesta) => propuesta.include('trabajo'),
+  31:     )
+  32:       .include('visitas')
+  33:       .include('pagos')
+  34:       .include('incrementoPresupuestos')
+  35:       .all();
+  36:   }
+  37: 
+  38:   /** Busca el detalle completo de un servicio y sus relaciones operativas. */
+  39:   findByIdWithDetails(id_servicio: number) {
+  40:     return this.prisma.db.orm.public.Servicio.include(
+  41:       'propuesta',
+  42:       (propuesta) => propuesta.include('trabajo'),
+  43:     )
+  44:       .include('visitas')
+  45:       .include('pagos')
+  46:       .include('incrementoPresupuestos')
+  47:       .include('calificacions')
+  48:       .include('reclamos', (reclamos) => reclamos.include('reclamoAccions'))
+  49:       .where({ idServicio: id_servicio })
+  50:       .first();
+  51:   }
+  52: 
+  53:   /** Obtiene un servicio con la propuesta y el trabajo que lo originaron. */
+  54:   findByIdWithPropuestaAndTrabajo(id_servicio: number) {
+  55:     return this.prisma.db.orm.public.Servicio.include(
+=== modules\servicio\servicio.repository.ts (135..188) ===
+ 135: 
+ 136:       return incremento_actualizado;
+ 137:     });
+ 138:   }
+ 139: 
+ 140:   /** Lista incrementos pendientes en orden FIFO con su contexto de atención. */
+ 141:   findIncrementosPendientesAdmin() {
+ 142:     return this.prisma.db.orm.public.IncrementoPresupuesto.where({
+ 143:       estadoAprobacion: 'pendiente',
+ 144:     })
+ 145:       .include('servicio', (servicio) =>
+ 146:         servicio.include('propuesta', (propuesta) =>
+ 147:           propuesta.include('trabajo', (trabajo) =>
+ 148:             trabajo.select('idTrabajo', 'titulo'),
+ 149:           ),
+ 150:         ),
+ 151:       )
+ 152:       .include('usuario', (usuario_solicitante) =>
+ 153:         usuario_solicitante.select('idUsuario', 'nombre', 'email'),
+ 154:       )
+ 155:       .orderBy((incremento) => incremento.fechaSolicitud.asc())
+ 156:       .all();
+ 157:   }
+ 158: 
+ 159:   /** Completa un servicio activo después de validar sus reglas en el servicio de dominio. */
+ 160:   completarServicio(id_servicio: number, fecha_finalizacion: Date) {
+ 161:     return this.prisma.db.orm.public.Servicio.where({
+ 162:       idServicio: id_servicio,
+ 163:     })
+ 164:       .where((servicio) => servicio.estado.in(['programado', 'en_progreso']))
+ 165:       .update({
+ 166:         estado: 'completado',
+ 167:         fechaFinalizacion: fecha_finalizacion,
+ 168:       });
+ 169:   }
+ 170: 
+ 171:   /** Registra una nota técnica manual vinculada al trabajo del servicio. */
+ 172:   crearNotaTecnica(
+ 173:     id_trabajo: number,
+ 174:     id_servicio: number,
+ 175:     id_usuario: number,
+ 176:     detalle: string,
+ 177:   ) {
+ 178:     return this.prisma.db.orm.public.EventoTrabajo.create({
+ 179:       idTrabajo: id_trabajo,
+ 180:       idServicio: id_servicio,
+ 181:       idUsuario: id_usuario,
+ 182:       tipoEvento: 'NOTA_REPARADOR',
+ 183:       detalle,
+ 184:     });
+ 185:   }
+ 186: 
+ 187:   /** Obtiene todos los eventos del trabajo en orden cronológico ascendente. */
+ 188:   findBitacoraByTrabajo(id_trabajo: number) {
+=== modules\servicio\servicio.service.ts (305..325) ===
+ 305:       !es_administrador
+ 306:     ) {
+ 307:       throw new ForbiddenException(
+ 308:         'Solo el cliente, el reparador asignado o un administrador pueden consultar la bitácora',
+ 309:       );
+ 310:     }
+ 311: 
+ 312:     const eventos =
+ 313:       await this.servicioRepository.findBitacoraByTrabajo(id_trabajo);
+ 314: 
+ 315:     return eventos.map((evento) => ({
+ 316:       ...evento,
+ 317:       es_nota_manual:
+ 318:         evento.idServicio !== null &&
+ 319:         evento.tipoEvento === 'NOTA_REPARADOR',
+ 320:       es_evento_sistema: evento.idServicio === null,
+ 321:     }));
+ 322:   }
+ 323: 
+ 324:   /** Cancela un servicio activo y permite al disparador republicar el trabajo. */
+ 325:   async cancelarServicio(
+=== modules\visita\visita.repository.ts (15..36) ===
+  15:   /** Lista visitas junto al servicio al que pertenecen. */
+  16:   findAll() {
+  17:     return this.prisma.db.orm.public.Visita.include('servicio').all();
+  18:   }
+  19: 
+  20:   /** Busca una visita junto al servicio al que pertenece. */
+  21:   findById(id_visita: number) {
+  22:     return this.prisma.db.orm.public.Visita.include('servicio')
+  23:       .where({ idVisita: id_visita })
+  24:       .first();
+  25:   }
+  26: 
+  27:   /** Busca la visita con el cliente y el reparador participantes. */
+  28:   findByIdWithParticipants(id_visita: number) {
+  29:     return this.prisma.db.orm.public.Visita.include('servicio', (servicio) =>
+  30:       servicio.include('propuesta', (propuesta) =>
+  31:         propuesta.include('trabajo'),
+  32:       ),
+  33:     )
+  34:       .where({ idVisita: id_visita })
+  35:       .first();
+  36:   }
+=== modules\visita\visita.repository.ts (138..186) ===
+ 138:     }
+ 139: 
+ 140:     const servicios_activos = await query_context.orm.public.Servicio.where(
+ 141:       (servicio) => servicio.idPropuesta.in(ids_propuestas),
+ 142:     )
+ 143:       .where((servicio) => servicio.estado.in(['programado', 'en_progreso']))
+ 144:       .select('idServicio')
+ 145:       .all();
+ 146:     const ids_servicios_activos = servicios_activos.map(
+ 147:       (servicio) => servicio.idServicio,
+ 148:     );
+ 149: 
+ 150:     if (ids_servicios_activos.length === 0) {
+ 151:       return { resultado: 'servicio_no_activo' as const };
+ 152:     }
+ 153: 
+ 154:     const visitas_programadas = await query_context.orm.public.Visita.where(
+ 155:       (visita) => visita.idServicio.in(ids_servicios_activos),
+ 156:     )
+ 157:       .where({ estado: 'programada' })
+ 158:       .all();
+ 159:     const inicio_nuevo_ms = datos_visita.fechaInicio.getTime();
+ 160:     const fin_nuevo_ms = datos_visita.fechaFin.getTime();
+ 161:     const existe_solapamiento = visitas_programadas.some((visita) => {
+ 162:       const inicio_existente_ms = visita.fechaInicio.getTime();
+ 163:       const fin_existente_ms =
+ 164:         visita.fechaFin?.getTime() ?? Number.POSITIVE_INFINITY;
+ 165: 
+ 166:       return (
+ 167:         inicio_existente_ms < fin_nuevo_ms && fin_existente_ms > inicio_nuevo_ms
+ 168:       );
+ 169:     });
+ 170: 
+ 171:     if (existe_solapamiento) {
+ 172:       return { resultado: 'solapamiento' as const };
+ 173:     }
+ 174: 
+ 175:     const visita_creada = await query_context.orm.public.Visita.create({
+ 176:       idServicio: id_servicio,
+ 177:       fechaInicio: datos_visita.fechaInicio,
+ 178:       fechaFin: datos_visita.fechaFin,
+ 179:       estado: 'programada',
+ 180:     });
+ 181: 
+ 182:     return {
+ 183:       resultado: 'creada' as const,
+ 184:       visita: visita_creada,
+ 185:     };
+ 186:   }
+=== modules\visita\visita.service.ts (115..212) ===
+ 115:   async cambiarEstado(id_visita: number, datos_cambio: CambiarEstadoVisitaDto) {
+ 116:     const visita =
+ 117:       await this.visitaRepository.findByIdWithParticipants(id_visita);
+ 118: 
+ 119:     if (!visita) {
+ 120:       throw new NotFoundException('Visita no encontrada');
+ 121:     }
+ 122: 
+ 123:     if (!visita.servicio) {
+ 124:       throw new NotFoundException(
+ 125:         'Servicio asociado a la visita no encontrado',
+ 126:       );
+ 127:     }
+ 128: 
+ 129:     const propuesta = visita.servicio.propuesta;
+ 130:     if (!propuesta || !propuesta.trabajo) {
+ 131:       throw new NotFoundException(
+ 132:         'Participantes asociados a la visita no encontrados',
+ 133:       );
+ 134:     }
+ 135: 
+ 136:     const es_participante =
+ 137:       datos_cambio.id_usuario === propuesta.idReparador ||
+ 138:       datos_cambio.id_usuario === propuesta.trabajo.idCliente;
+ 139: 
+ 140:     if (!es_participante) {
+ 141:       throw new ForbiddenException(
+ 142:         'Solo el cliente o el reparador asignado pueden cambiar el estado de la visita',
+ 143:       );
+ 144:     }
+ 145: 
+ 146:     if (visita.estado !== 'programada') {
+ 147:       throw new BadRequestException(
+ 148:         'Solo se puede cambiar el estado de visitas programadas',
+ 149:       );
+ 150:     }
+ 151: 
+ 152:     const visita_actualizada =
+ 153:       await this.visitaRepository.actualizarEstadoProgramada(
+ 154:         id_visita,
+ 155:         datos_cambio.estado,
+ 156:       );
+ 157: 
+ 158:     if (!visita_actualizada) {
+ 159:       throw new BadRequestException(
+ 160:         'La visita ya no está disponible para cambiar de estado',
+ 161:       );
+ 162:     }
+ 163: 
+ 164:     return visita_actualizada;
+ 165:   }
+ 166: 
+ 167:   /** Marca realizada una visita únicamente para el reparador asignado. */
+ 168:   async marcarVisitaRealizada(
+ 169:     id_visita: number,
+ 170:     datos_realizacion: MarcarVisitaRealizadaDto,
+ 171:   ) {
+ 172:     const visita =
+ 173:       await this.visitaRepository.findByIdWithParticipants(id_visita);
+ 174: 
+ 175:     if (!visita) {
+ 176:       throw new NotFoundException('Visita no encontrada');
+ 177:     }
+ 178: 
+ 179:     if (!visita.servicio?.propuesta) {
+ 180:       throw new NotFoundException(
+ 181:         'No se encontró el servicio asociado a la visita',
+ 182:       );
+ 183:     }
+ 184: 
+ 185:     if (
+ 186:       visita.servicio.propuesta.idReparador !==
+ 187:       datos_realizacion.id_reparador
+ 188:     ) {
+ 189:       throw new ForbiddenException(
+ 190:         'Solo el reparador asignado puede marcar la visita como realizada',
+ 191:       );
+ 192:     }
+ 193: 
+ 194:     if (visita.estado !== 'programada') {
+ 195:       throw new BadRequestException(
+ 196:         'Solo se pueden realizar visitas que estén programadas',
+ 197:       );
+ 198:     }
+ 199: 
+ 200:     if (
+ 201:       visita.servicio.estado === 'completado' ||
+ 202:       visita.servicio.estado === 'cancelado'
+ 203:     ) {
+ 204:       throw new BadRequestException(
+ 205:         'No se puede realizar una visita de un servicio completado o cancelado',
+ 206:       );
+ 207:     }
+ 208: 
+ 209:     const visita_actualizada =
+ 210:       await this.visitaRepository.marcarVisitaRealizada(id_visita);
+ 211: 
+ 212:     if (!visita_actualizada) {

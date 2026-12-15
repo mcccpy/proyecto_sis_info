@@ -20,6 +20,10 @@
       "model": "CategoriaTrabajo",
       "namespace": "public"
     },
+    "devolucion_pago": {
+      "model": "DevolucionPago",
+      "namespace": "public"
+    },
     "disponibilidad": {
       "model": "Disponibilidad",
       "namespace": "public"
@@ -419,6 +423,91 @@
               "table": "categoria_trabajo"
             }
           },
+          "DevolucionPago": {
+            "fields": {
+              "creadoEn": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 6
+                  }
+                }
+              },
+              "idDevolucion": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "idPago": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "monto": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "motivo": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "pago": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "idPago"
+                  ],
+                  "targetFields": [
+                    "idPago"
+                  ]
+                },
+                "to": {
+                  "model": "Pago",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "creadoEn": {
+                  "column": "creado_en"
+                },
+                "idDevolucion": {
+                  "column": "id_devolucion"
+                },
+                "idPago": {
+                  "column": "id_pago"
+                },
+                "monto": {
+                  "column": "monto"
+                },
+                "motivo": {
+                  "column": "motivo"
+                }
+              },
+              "namespaceId": "public",
+              "table": "devolucion_pago"
+            }
+          },
           "Disponibilidad": {
             "fields": {
               "diaSemana": {
@@ -704,13 +793,6 @@
                   "kind": "scalar"
                 }
               },
-              "idServicio": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/int4@1",
-                  "kind": "scalar"
-                }
-              },
               "idTrabajo": {
                 "nullable": false,
                 "type": {
@@ -737,22 +819,6 @@
               }
             },
             "relations": {
-              "servicio": {
-                "cardinality": "N:1",
-                "nullable": true,
-                "on": {
-                  "localFields": [
-                    "idServicio"
-                  ],
-                  "targetFields": [
-                    "idServicio"
-                  ]
-                },
-                "to": {
-                  "model": "Servicio",
-                  "namespace": "public"
-                }
-              },
               "trabajo": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -796,9 +862,6 @@
                 },
                 "idEvento": {
                   "column": "id_evento"
-                },
-                "idServicio": {
-                  "column": "id_servicio"
                 },
                 "idTrabajo": {
                   "column": "id_trabajo"
@@ -860,24 +923,6 @@
                   "kind": "scalar"
                 }
               },
-              "idSolicitante": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/int4@1",
-                  "kind": "scalar"
-                }
-              },
-              "montoAnterior": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/numeric@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "precision": 12,
-                    "scale": 2
-                  }
-                }
-              },
               "montoNuevo": {
                 "nullable": false,
                 "type": {
@@ -913,22 +958,6 @@
                   "model": "Servicio",
                   "namespace": "public"
                 }
-              },
-              "usuario": {
-                "cardinality": "N:1",
-                "nullable": true,
-                "on": {
-                  "localFields": [
-                    "idSolicitante"
-                  ],
-                  "targetFields": [
-                    "idUsuario"
-                  ]
-                },
-                "to": {
-                  "model": "Usuario",
-                  "namespace": "public"
-                }
               }
             },
             "storage": {
@@ -947,12 +976,6 @@
                 },
                 "idServicio": {
                   "column": "id_servicio"
-                },
-                "idSolicitante": {
-                  "column": "id_solicitante"
-                },
-                "montoAnterior": {
-                  "column": "monto_anterior"
                 },
                 "montoNuevo": {
                   "column": "monto_nuevo"
@@ -1041,6 +1064,21 @@
               }
             },
             "relations": {
+              "devolucionPagos": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "idPago"
+                  ],
+                  "targetFields": [
+                    "idPago"
+                  ]
+                },
+                "to": {
+                  "model": "DevolucionPago",
+                  "namespace": "public"
+                }
+              },
               "servicio": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -1338,6 +1376,21 @@
                   "model": "Trabajo",
                   "namespace": "public"
                 }
+              },
+              "visitas": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "idPropuesta"
+                  ],
+                  "targetFields": [
+                    "idPropuesta"
+                  ]
+                },
+                "to": {
+                  "model": "Visita",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -1403,7 +1456,7 @@
                   "kind": "scalar"
                 }
               },
-              "idServicio": {
+              "idTrabajo": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
@@ -1441,19 +1494,19 @@
                   "namespace": "public"
                 }
               },
-              "servicio": {
+              "trabajo": {
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
                   "localFields": [
-                    "idServicio"
+                    "idTrabajo"
                   ],
                   "targetFields": [
-                    "idServicio"
+                    "idTrabajo"
                   ]
                 },
                 "to": {
-                  "model": "Servicio",
+                  "model": "Trabajo",
                   "namespace": "public"
                 }
               },
@@ -1485,8 +1538,8 @@
                 "idReclamo": {
                   "column": "id_reclamo"
                 },
-                "idServicio": {
-                  "column": "id_servicio"
+                "idTrabajo": {
+                  "column": "id_trabajo"
                 },
                 "idUsuario": {
                   "column": "id_usuario"
@@ -1709,21 +1762,6 @@
                   "namespace": "public"
                 }
               },
-              "eventoTrabajos": {
-                "cardinality": "1:N",
-                "on": {
-                  "localFields": [
-                    "idServicio"
-                  ],
-                  "targetFields": [
-                    "idServicio"
-                  ]
-                },
-                "to": {
-                  "model": "EventoTrabajo",
-                  "namespace": "public"
-                }
-              },
               "incrementoPresupuestos": {
                 "cardinality": "1:N",
                 "on": {
@@ -1767,36 +1805,6 @@
                 },
                 "to": {
                   "model": "Propuesta",
-                  "namespace": "public"
-                }
-              },
-              "reclamos": {
-                "cardinality": "1:N",
-                "on": {
-                  "localFields": [
-                    "idServicio"
-                  ],
-                  "targetFields": [
-                    "idServicio"
-                  ]
-                },
-                "to": {
-                  "model": "Reclamo",
-                  "namespace": "public"
-                }
-              },
-              "visitas": {
-                "cardinality": "1:N",
-                "on": {
-                  "localFields": [
-                    "idServicio"
-                  ],
-                  "targetFields": [
-                    "idServicio"
-                  ]
-                },
-                "to": {
-                  "model": "Visita",
                   "namespace": "public"
                 }
               }
@@ -1997,6 +2005,21 @@
                   "namespace": "public"
                 }
               },
+              "reclamos": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "idTrabajo"
+                  ],
+                  "targetFields": [
+                    "idTrabajo"
+                  ]
+                },
+                "to": {
+                  "model": "Reclamo",
+                  "namespace": "public"
+                }
+              },
               "usuario": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -2185,21 +2208,6 @@
                 },
                 "to": {
                   "model": "EventoTrabajo",
-                  "namespace": "public"
-                }
-              },
-              "incrementoPresupuestos": {
-                "cardinality": "1:N",
-                "on": {
-                  "localFields": [
-                    "idUsuario"
-                  ],
-                  "targetFields": [
-                    "idSolicitante"
-                  ]
-                },
-                "to": {
-                  "model": "IncrementoPresupuesto",
                   "namespace": "public"
                 }
               },
@@ -2404,7 +2412,7 @@
                   }
                 }
               },
-              "idServicio": {
+              "idPropuesta": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
@@ -2420,19 +2428,19 @@
               }
             },
             "relations": {
-              "servicio": {
+              "propuesta": {
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
                   "localFields": [
-                    "idServicio"
+                    "idPropuesta"
                   ],
                   "targetFields": [
-                    "idServicio"
+                    "idPropuesta"
                   ]
                 },
                 "to": {
-                  "model": "Servicio",
+                  "model": "Propuesta",
                   "namespace": "public"
                 }
               }
@@ -2448,8 +2456,8 @@
                 "fechaInicio": {
                   "column": "fecha_inicio"
                 },
-                "idServicio": {
-                  "column": "id_servicio"
+                "idPropuesta": {
+                  "column": "id_propuesta"
                 },
                 "idVisita": {
                   "column": "id_visita"
@@ -2607,9 +2615,7 @@
               "members": [
                 "declarado",
                 "confirmado",
-                "rechazado",
-                "aprovado",
-                "aprobado"
+                "rechazado"
               ],
               "typeName": "estado_pago_enum"
             },
@@ -2983,6 +2989,99 @@
               },
               "uniques": []
             },
+            "devolucion_pago": {
+              "checks": [
+                {
+                  "expression": "(monto > (0)::numeric)",
+                  "name": "devolucion_pago_monto_check"
+                },
+                {
+                  "expression": "(length(TRIM(BOTH FROM motivo)) >= 5)",
+                  "name": "devolucion_pago_motivo_check"
+                }
+              ],
+              "columns": {
+                "creado_en": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 6
+                  }
+                },
+                "id_devolucion": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "id_pago": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "monto": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "motivo": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "idx_devolucion_pago_id_pago"
+                  },
+                  "name": "devolucion_pago_id_pago_fkey",
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "id_pago"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "devolucion_pago"
+                  },
+                  "target": {
+                    "columns": [
+                      "id_pago"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pago"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "id_pago"
+                  ],
+                  "name": "idx_devolucion_pago_id_pago",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id_devolucion"
+                ],
+                "name": "devolucion_pago_pkey"
+              },
+              "uniques": []
+            },
             "disponibilidad": {
               "checks": [
                 {
@@ -3258,11 +3357,6 @@
                   },
                   "nullable": false
                 },
-                "id_servicio": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
-                  "nullable": true
-                },
                 "id_trabajo": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -3283,24 +3377,6 @@
                 }
               },
               "foreignKeys": [
-                {
-                  "name": "evento_trabajo_id_servicio_fkey",
-                  "onDelete": "cascade",
-                  "source": {
-                    "columns": [
-                      "id_servicio"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "evento_trabajo"
-                  },
-                  "target": {
-                    "columns": [
-                      "id_servicio"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "servicio"
-                  }
-                },
                 {
                   "name": "evento_trabajo_id_trabajo_fkey",
                   "onDelete": "cascade",
@@ -3349,10 +3425,6 @@
             },
             "incremento_presupuesto": {
               "checks": [
-                {
-                  "expression": "(monto_anterior >= (0)::numeric)",
-                  "name": "incremento_presupuesto_monto_anterior_check"
-                },
                 {
                   "expression": "(monto_nuevo > (0)::numeric)",
                   "name": "incremento_presupuesto_monto_nuevo_check"
@@ -3411,20 +3483,6 @@
                   "dataType": "pg/int4",
                   "nullable": false
                 },
-                "id_solicitante": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
-                  "nullable": true
-                },
-                "monto_anterior": {
-                  "codecId": "pg/numeric@1",
-                  "dataType": "pg/numeric",
-                  "nullable": false,
-                  "typeParams": {
-                    "precision": 12,
-                    "scale": 2
-                  }
-                },
                 "monto_nuevo": {
                   "codecId": "pg/numeric@1",
                   "dataType": "pg/numeric",
@@ -3457,23 +3515,6 @@
                     ],
                     "namespaceId": "public",
                     "tableName": "servicio"
-                  }
-                },
-                {
-                  "name": "incremento_presupuesto_id_solicitante_fkey",
-                  "source": {
-                    "columns": [
-                      "id_solicitante"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "incremento_presupuesto"
-                  },
-                  "target": {
-                    "columns": [
-                      "id_usuario"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "usuario"
                   }
                 }
               ],
@@ -3877,7 +3918,7 @@
                   },
                   "nullable": false
                 },
-                "id_servicio": {
+                "id_trabajo": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": false
@@ -3895,21 +3936,21 @@
               },
               "foreignKeys": [
                 {
-                  "name": "reclamo_id_servicio_fkey",
+                  "name": "reclamo_id_trabajo_fkey",
                   "onDelete": "restrict",
                   "source": {
                     "columns": [
-                      "id_servicio"
+                      "id_trabajo"
                     ],
                     "namespaceId": "public",
                     "tableName": "reclamo"
                   },
                   "target": {
                     "columns": [
-                      "id_servicio"
+                      "id_trabajo"
                     ],
                     "namespaceId": "public",
-                    "tableName": "servicio"
+                    "tableName": "trabajo"
                   }
                 },
                 {
@@ -4495,7 +4536,7 @@
                     "precision": 6
                   }
                 },
-                "id_servicio": {
+                "id_propuesta": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": false
@@ -4512,21 +4553,21 @@
               },
               "foreignKeys": [
                 {
-                  "name": "visita_id_servicio_fkey",
+                  "name": "visita_id_propuesta_fkey",
                   "onDelete": "cascade",
                   "source": {
                     "columns": [
-                      "id_servicio"
+                      "id_propuesta"
                     ],
                     "namespaceId": "public",
                     "tableName": "visita"
                   },
                   "target": {
                     "columns": [
-                      "id_servicio"
+                      "id_propuesta"
                     ],
                     "namespaceId": "public",
-                    "tableName": "servicio"
+                    "tableName": "propuesta"
                   }
                 }
               ],
@@ -4663,9 +4704,7 @@
               "values": [
                 "declarado",
                 "confirmado",
-                "rechazado",
-                "aprovado",
-                "aprobado"
+                "rechazado"
               ]
             },
             "EstadoPropuestaEnum": {
@@ -4732,7 +4771,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "fb0e2a46c459f9e0925092c8bad62172a79afff49cf36ba094e97aa130129940"
+    "storageHash": "82ca3a9a9c79b9450abcdc1e63630e8084aab3de2167af422b61127732b9ad96"
   },
   "capabilities": {
     "postgres": {

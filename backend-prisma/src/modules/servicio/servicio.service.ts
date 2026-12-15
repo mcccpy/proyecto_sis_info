@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -211,7 +211,7 @@ export class ServicioService {
 
     const existe_pago_valido = servicio.pagos.some(
       (pago) =>
-        pago.estado === 'confirmado' || pago.estado === 'aprobado',
+        pago.estado === 'confirmado'
     );
 
     if (!existe_pago_valido) {
@@ -315,9 +315,9 @@ export class ServicioService {
     return eventos.map((evento) => ({
       ...evento,
       es_nota_manual:
-        evento.idServicio !== null &&
+        evento.idUsuario !== null &&
         evento.tipoEvento === 'NOTA_REPARADOR',
-      es_evento_sistema: evento.idServicio === null,
+      es_evento_sistema: evento.idUsuario === null,
     }));
   }
 

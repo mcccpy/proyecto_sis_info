@@ -1,3 +1,4 @@
+﻿import { ResumenDevolucionesPago } from '../core/models';
 
 import {
     Component,
@@ -1089,4 +1090,65 @@ export class ClienteComponent implements OnInit {
         // No registra reclamos en PostgreSQL
     }
 
+
+    // Estado para devoluciones parciales
+    idPagoDevolucion = 1;
+    montoDevolucion: number | null = null;
+    motivoDevolucion = '';
+    resumenDevoluciones = signal<ResumenDevolucionesPago | null>(null);
+    cargandoDevoluciones = signal(false);
+
+    async cargarDevolucionesPago(idPago = this.idPagoDevolucion) {
+        this.error.set('');
+        this.exito.set('');
+        if (!idPago || idPago < 1) {
+            this.error.set('Ingresa un ID de pago valido.');
+            return;
+        }
+        this.cargandoDevoluciones.set(true);
+        try {
+            const res = await this.api.listarDevolucionesPago(idPago);
+            this.resumenDevoluciones.set(res);
+        } catch (e) {
+            this.resumenDevoluciones.set(null);
+            this.error.set(mensajeError(e));
+        } finally {
+            this.cargandoDevoluciones.set(false);
+        }
+    }
+
+    async enviarDevolucionParcial(idPago = this.idPagoDevolucion) {
+        this.error.set('');
+        this.exito.set('');
+        const monto = Number(this.montoDevolucion);
+        const motivo = this.motivoDevolucion.trim();
+        if (!idPago || idPago < 1) {
+            this.error.set('Ingresa un ID de pago valido.');
+            return;
+        }
+        if (!monto || monto <= 0) {
+            this.error.set('Ingresa un monto de devolucion mayor a 0.');
+            return;
+        }
+        if (!motivo) {
+            this.error.set('Ingresa el motivo de la devolucion parcial.');
+            return;
+        }
+        this.cargandoDevoluciones.set(true);
+        try {
+            const res = await this.api.registrarDevolucionParcial(idPago, { monto, motivo });
+            this.resumenDevoluciones.set(res);
+            this.montoDevolucion = null;
+            this.motivoDevolucion = '';
+            this.exito.set('Devolucion parcial registrada correctamente.');
+        } catch (e) {
+            this.error.set(mensajeError(e));
+        } finally {
+            this.cargandoDevoluciones.set(false);
+        }
+    }
 }
+
+
+
+

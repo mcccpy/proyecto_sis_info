@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+﻿import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -31,8 +31,8 @@ export class AuthComponent {
   experienciaAnios = 0;
   categoriaId = 0;
   zonaEtiqueta = '';
-  latitud: number | null = null;
-  longitud: number | null = null;
+  latitud: number | null = -17.3895;
+  longitud: number | null = -66.1568;
   radioGood = 1000;
   radioMedio = 3000;
   radioBad = 6000;
@@ -98,14 +98,7 @@ export class AuthComponent {
         return;
       }
 
-      if (this.latitud === null || this.longitud === null ||
-          !Number.isFinite(this.latitud) || !Number.isFinite(this.longitud) ||
-          this.latitud < -90 || this.latitud > 90 ||
-          this.longitud < -180 || this.longitud > 180) {
-        this.error.set('Introduce coordenadas reales de tu zona de cobertura.');
-        return;
-      }
-      if (!(this.radioGood > 0 && this.radioMedio > this.radioGood && this.radioBad > this.radioMedio)) {
+            if (!(this.radioGood > 0 && this.radioMedio > this.radioGood && this.radioBad > this.radioMedio)) {
         this.error.set('Los radios deben ser crecientes.');
         return;
       }

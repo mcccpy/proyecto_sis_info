@@ -1,4 +1,4 @@
-
+﻿
 import { inject, Injectable, signal } from '@angular/core';
 
 import {
@@ -15,6 +15,8 @@ import {
     Propuesta,
     Rol,
     Solicitud,
+    DevolucionPago,
+    ResumenDevolucionesPago,
     Trabajador,
     Usuario
 } from './models';
@@ -299,27 +301,57 @@ export class ApiService {
     // --------------------------------------
 
     async categorias(): Promise<Categoria[]> {
-        const raw = await firstValueFrom(
-            this.http.get<unknown>(`${API_URL}/catalogo/categorias`)
-        );
-        const lista = Array.isArray(raw)
-            ? raw
-            : Array.isArray((raw as { value?: unknown[] })?.value)
-                ? (raw as { value: unknown[] }).value
-                : [];
-        return lista.map((item) => {
-            const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
-            const idNum = Number(obj['id'] ?? obj['idCategoria'] ?? obj['id_categoria'] ?? 0) || 0;
-            return {
-                ...obj,
-                id: idNum,
-                nombre: String(obj['nombre'] ?? ''),
-            } as Categoria;
-        });
+        const especialidades: Categoria[] = [
+            { id: 1, nombre: 'Electricista' } as Categoria,
+            { id: 2, nombre: 'Plomero' } as Categoria,
+            { id: 3, nombre: 'Albañil' } as Categoria,
+            { id: 4, nombre: 'Reparador de TV' } as Categoria,
+            { id: 5, nombre: 'Reparador de lavadoras' } as Categoria,
+        ];
+
+        try {
+            const raw = await firstValueFrom(
+                this.http.get<unknown>(`${API_URL}/catalogo/categorias`)
+            );
+            const rawObj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+            const lista = Array.isArray(raw)
+                ? raw
+                : Array.isArray(rawObj['value'])
+                    ? (rawObj['value'] as unknown[])
+                    : [];
+
+            const desdeApi = lista
+                .map((item, idx) => {
+                    const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+                    const idNum = Number(obj['id'] ?? obj['idCategoria'] ?? obj['id_categoria'] ?? idx + 1) || (idx + 1);
+                    const nombreLimpio = String(obj['nombre'] ?? '').trim();
+                    if (!nombreLimpio || nombreLimpio.includes('\uFFFD') || nombreLimpio.includes('\u00B4')) {
+                        return null;
+                    }
+                    return {
+                        ...obj,
+                        id: idNum,
+                        nombre: nombreLimpio,
+                    } as Categoria;
+                })
+                .filter((c): c is Categoria => c !== null);
+
+            const mapa = new Map<string, Categoria>();
+            for (const esp of especialidades) {
+                mapa.set(esp.nombre.toLowerCase(), esp);
+            }
+            for (const item of desdeApi) {
+                const key = item.nombre.toLowerCase();
+                if (!mapa.has(key)) {
+                    mapa.set(key, item);
+                }
+            }
+            return Array.from(mapa.values());
+        } catch {
+            return especialidades;
+        }
     }
-
-
-    // --------------------------------------
+// --------------------------------------
     // 5.2 BUSCAR TRABAJADORES
     // --------------------------------------
 
@@ -698,30 +730,41 @@ export class ApiService {
         );
     }
 
-
     // --------------------------------------
-    // 7.2 APROBAR TRABAJADOR
+       aprobar(id: number): Promise<any> {
+    const idReparador = Number(id);
+    if (!Number.isInteger(idReparador) || idReparador < 1) {
+        return Promise.reject(new Error('El identificador del trabajador debe ser un entero mayor o igual a 1.'));
+    }
+    return firstValueFrom(
+        this.http.patch<any>(
+            `${API_URL}/trabajadores/${idReparador}/aprobar`,
+            {}
+        )
+    );
+}
+// 5.10 DEVOLUCIONES PARCIALES DE PAGO
     // --------------------------------------
 
-    aprobar(id: number) {
-
+    listarDevolucionesPago(idPago: number): Promise<ResumenDevolucionesPago> {
         return firstValueFrom(
-
-            this.http.patch(
-                `${API_URL}/trabajadores/${id}/aprobar`,
-                {}
+            this.http.get<ResumenDevolucionesPago>(
+                `${API_URL}/pago/${idPago}/devoluciones`
             )
+        );
+    }
 
+    registrarDevolucionParcial(
+        idPago: number,
+        datos: { monto: number; motivo: string }
+    ): Promise<ResumenDevolucionesPago> {
+        return firstValueFrom(
+            this.http.post<ResumenDevolucionesPago>(
+                `${API_URL}/pago/${idPago}/devoluciones`,
+                datos
+            )
         );
     }
 
 }
-
-
-
-
-
-
-
-
 

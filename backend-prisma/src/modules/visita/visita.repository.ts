@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+﻿import { Injectable } from '@nestjs/common';
 import type { PrismaQueryContext } from '../../prisma/prisma.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -14,22 +14,20 @@ export class VisitaRepository {
 
   /** Lista visitas junto al servicio al que pertenecen. */
   findAll() {
-    return this.prisma.db.orm.public.Visita.include('servicio').all();
+    return this.prisma.db.orm.public.Visita.include('propuesta').all();
   }
 
   /** Busca una visita junto al servicio al que pertenece. */
   findById(id_visita: number) {
-    return this.prisma.db.orm.public.Visita.include('servicio')
+    return this.prisma.db.orm.public.Visita.include('propuesta')
       .where({ idVisita: id_visita })
       .first();
   }
 
   /** Busca la visita con el cliente y el reparador participantes. */
   findByIdWithParticipants(id_visita: number) {
-    return this.prisma.db.orm.public.Visita.include('servicio', (servicio) =>
-      servicio.include('propuesta', (propuesta) =>
-        propuesta.include('trabajo'),
-      ),
+    return this.prisma.db.orm.public.Visita.include('propuesta', (propuesta) =>
+      propuesta.include('trabajo'),
     )
       .where({ idVisita: id_visita })
       .first();
@@ -141,7 +139,7 @@ export class VisitaRepository {
       (servicio) => servicio.idPropuesta.in(ids_propuestas),
     )
       .where((servicio) => servicio.estado.in(['programado', 'en_progreso']))
-      .select('idServicio')
+      .select('idServicio', 'idPropuesta')
       .all();
     const ids_servicios_activos = servicios_activos.map(
       (servicio) => servicio.idServicio,
@@ -152,7 +150,7 @@ export class VisitaRepository {
     }
 
     const visitas_programadas = await query_context.orm.public.Visita.where(
-      (visita) => visita.idServicio.in(ids_servicios_activos),
+      (visita) => visita.idPropuesta.in(ids_propuestas),
     )
       .where({ estado: 'programada' })
       .all();
@@ -173,7 +171,7 @@ export class VisitaRepository {
     }
 
     const visita_creada = await query_context.orm.public.Visita.create({
-      idServicio: id_servicio,
+      idPropuesta: ids_propuestas[0],
       fechaInicio: datos_visita.fechaInicio,
       fechaFin: datos_visita.fechaFin,
       estado: 'programada',

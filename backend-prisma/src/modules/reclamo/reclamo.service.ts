@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -62,7 +62,7 @@ export class ReclamoService {
     }
 
     return this.reclamoRepository.crearReclamo({
-      idServicio: datos_reclamo.id_servicio,
+      idTrabajo: servicio.propuesta.idTrabajo,
       idUsuario: datos_reclamo.id_usuario,
       motivo: datos_reclamo.motivo,
     });

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+﻿import { Injectable } from '@nestjs/common';
 import type { PrismaQueryContext } from '../../prisma/prisma.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -29,7 +29,6 @@ export class ServicioRepository {
       'propuesta',
       (propuesta) => propuesta.include('trabajo'),
     )
-      .include('visitas')
       .include('pagos')
       .include('incrementoPresupuestos')
       .all();
@@ -41,11 +40,9 @@ export class ServicioRepository {
       'propuesta',
       (propuesta) => propuesta.include('trabajo'),
     )
-      .include('visitas')
       .include('pagos')
       .include('incrementoPresupuestos')
       .include('calificacions')
-      .include('reclamos', (reclamos) => reclamos.include('reclamoAccions'))
       .where({ idServicio: id_servicio })
       .first();
   }
@@ -149,9 +146,6 @@ export class ServicioRepository {
           ),
         ),
       )
-      .include('usuario', (usuario_solicitante) =>
-        usuario_solicitante.select('idUsuario', 'nombre', 'email'),
-      )
       .orderBy((incremento) => incremento.fechaSolicitud.asc())
       .all();
   }
@@ -159,7 +153,6 @@ export class ServicioRepository {
   /** Completa un servicio activo después de validar sus reglas en el servicio de dominio. */
   completarServicio(id_servicio: number, fecha_finalizacion: Date) {
     return this.prisma.db.orm.public.Servicio.where({
-      idServicio: id_servicio,
     })
       .where((servicio) => servicio.estado.in(['programado', 'en_progreso']))
       .update({
@@ -177,7 +170,6 @@ export class ServicioRepository {
   ) {
     return this.prisma.db.orm.public.EventoTrabajo.create({
       idTrabajo: id_trabajo,
-      idServicio: id_servicio,
       idUsuario: id_usuario,
       tipoEvento: 'NOTA_REPARADOR',
       detalle,
@@ -210,7 +202,6 @@ export class ServicioRepository {
   async cancelarServicio(id_servicio: number) {
     const servicio_actualizado =
       await this.prisma.db.orm.public.Servicio.where({
-        idServicio: id_servicio,
       })
         .where((servicio) =>
           servicio.estado.in(['programado', 'en_progreso']),

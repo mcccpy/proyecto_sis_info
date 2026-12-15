@@ -1,4 +1,4 @@
-
+﻿
 <!-- ====================================== -->
 <!-- PAGINA PRINCIPAL DEL CLIENTE -->
 <!-- ====================================== -->
@@ -1657,8 +1657,8 @@
                                     <!-- ================================= -->
 
                                     @if (
-                                        o.estado === 'PENDIENTE' &&
-                                        s.estado === 'ACTIVA'
+                                        (o.estado || '').toUpperCase() === 'PENDIENTE' &&
+                                        (s.estado || '').toUpperCase() === 'ACTIVA'
                                     ) {
 
                                         <button
@@ -1713,3 +1713,79 @@
     }
 
 </main>
+
+                            <!-- Devoluciones parciales del pago -->
+                            <div class="devoluciones-box">
+                                <h4>Devoluciones parciales de pago</h4>
+
+                                <div class="form-grid">
+                                    <label>
+                                        ID de pago
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            [(ngModel)]="idPagoDevolucion"
+                                            name="idPagoDevolucion"
+                                        />
+                                    </label>
+
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline btn-sm"
+                                        [disabled]="cargandoDevoluciones()"
+                                        (click)="cargarDevolucionesPago(idPagoDevolucion)"
+                                    >
+                                        Consultar saldo y devoluciones
+                                    </button>
+                                </div>
+
+                                <form (ngSubmit)="enviarDevolucionParcial(idPagoDevolucion)">
+                                    <div class="form-grid">
+                                        <label>
+                                            Monto a devolver
+                                            <input
+                                                type="number"
+                                                step="0.01"
+                                                min="0.01"
+                                                [(ngModel)]="montoDevolucion"
+                                                name="montoDevolucion"
+                                                placeholder="Ej. 15.00"
+                                            />
+                                        </label>
+
+                                        <label>
+                                            Motivo
+                                            <input
+                                                type="text"
+                                                [(ngModel)]="motivoDevolucion"
+                                                name="motivoDevolucion"
+                                                placeholder="Motivo de la devolucion parcial"
+                                            />
+                                        </label>
+                                    </div>
+
+                                    <button
+                                        type="submit"
+                                        class="btn btn-primary btn-sm"
+                                        [disabled]="cargandoDevoluciones()"
+                                    >
+                                        Registrar devolucion parcial
+                                    </button>
+                                </form>
+
+                                @if (resumenDevoluciones(); as resumen) {
+                                    <div class="alert info">
+                                        <p><strong>Pago #{{ resumen.id_pago }}</strong></p>
+                                        @if (resumen.monto_pago !== undefined) {
+                                            <p>Monto del pago: {{ resumen.monto_pago }}</p>
+                                        }
+                                        <p>Total devuelto: {{ resumen.total_devuelto }}</p>
+                                        <p>Saldo disponible: {{ resumen.saldo_disponible }}</p>
+
+                                        @for (dev of resumen.devoluciones; track dev.idDevolucion) {
+                                            <p>#{{ dev.idDevolucion }} — {{ dev.monto }} — {{ dev.motivo }}</p>
+                                        }
+                                    </div>
+                                }
+                            </div>
+

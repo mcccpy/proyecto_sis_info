@@ -11,6 +11,7 @@ import { PagoService } from './pago.service';
 import { ConfirmarPagoDto } from './dto/confirmar-pago.dto';
 import { DeclararPagoDto } from './dto/declarar-pago.dto';
 import { DictamenPagoAdminDto } from './dto/dictamen-pago-admin.dto';
+import { CrearDevolucionParcialDto } from './dto/crear-devolucion-parcial.dto';
 
 /**
  * Expone las rutas HTTP y delega cada operacion al servicio del recurso.
@@ -44,6 +45,24 @@ export class PagoController {
     return this.pagoService.aprobarORechazarPagoAdmin(
       id_pago,
       datos_dictamen,
+    );
+  }
+
+  /** Lista las devoluciones parciales y el saldo disponible de un pago. */
+  @Get(':id_pago/devoluciones')
+  listarDevoluciones(@Param('id_pago', ParseIntPipe) id_pago: number) {
+    return this.pagoService.listarDevolucionesPorPago(id_pago);
+  }
+
+  /** Registra una nueva devolucion parcial sobre un pago. */
+  @Post(':id_pago/devoluciones')
+  registrarDevolucionParcial(
+    @Param('id_pago', ParseIntPipe) id_pago: number,
+    @Body() datos_devolucion: CrearDevolucionParcialDto,
+  ) {
+    return this.pagoService.registrarDevolucionParcial(
+      id_pago,
+      datos_devolucion,
     );
   }
 

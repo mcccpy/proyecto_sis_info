@@ -12,7 +12,6 @@ namespace public {
     deletedAt                 DateTime(precision: 6)?               @map("deleted_at")
     documentoUsuarios         DocumentoUsuario[]
     eventoTrabajos            EventoTrabajo[]
-    incrementoPresupuestos    IncrementoPresupuesto[]
     perfilTrabajador          PerfilTrabajador?
     reclamos                  Reclamo[]
     reclamoAccions            ReclamoAccion[]
@@ -55,6 +54,7 @@ namespace public {
     documentoTrabajos DocumentoTrabajo[]
     eventoTrabajos    EventoTrabajo[]
     propuestas        Propuesta[]
+    reclamos          Reclamo[]
     usuario           Usuario                               @relation(fields: [idCliente], references: [idUsuario], onDelete: Restrict, map: "trabajo_id_cliente_fkey", index: false)
 
     @@check(expression: sql`((latitud >= ('-90'::integer)::numeric) AND (latitud <= (90)::numeric))`, map: "trabajo_latitud_check")
@@ -73,6 +73,7 @@ namespace public {
     estado              pg.enum(EstadoPropuestaEnum)     @default("pendiente")
     fechaPropuesta      DateTime(precision: 6)           @default(now()) @map("fecha_propuesta")
     servicio            Servicio?
+    visitas             Visita[]
     perfilTrabajador    PerfilTrabajador                 @relation(fields: [idReparador], references: [idUsuario], onDelete: Restrict, map: "propuesta_id_reparador_fkey", index: false)
     trabajo             Trabajo                          @relation(fields: [idTrabajo], references: [idTrabajo], onDelete: Cascade, map: "propuesta_id_trabajo_fkey", index: "propuesta_id_trabajo_id_reparador_key")
 
@@ -89,11 +90,8 @@ namespace public {
     fechaCreacion          DateTime(precision: 6)      @default(now()) @map("fecha_creacion")
     fechaFinalizacion      DateTime(precision: 6)?     @map("fecha_finalizacion")
     calificacions          Calificacion[]
-    eventoTrabajos         EventoTrabajo[]
     incrementoPresupuestos IncrementoPresupuesto[]
     pagos                  Pago[]
-    reclamos               Reclamo[]
-    visitas                Visita[]
     propuesta              Propuesta                   @relation(fields: [idPropuesta], references: [idPropuesta], onDelete: Restrict, map: "servicio_id_propuesta_fkey")
 
     @@map("servicio")
@@ -146,6 +144,37 @@ namespace public {
     @@map("categoria_trabajo")
   }
 
+  model Pago {
+    idPago            Int                              @id(map: "pago_pkey") @default(autoincrement()) @map("id_pago")
+    idServicio        Int                              @map("id_servicio")
+    monto             Decimal(precision: 12, scale: 2)
+    metodo            pg.enum(MetodoPagoEnum)
+    comprobanteUrl    String?                          @map("comprobante_url")
+    estado            pg.enum(EstadoPagoEnum)          @default("declarado")
+    fechaDeclaracion  DateTime(precision: 6)           @default(now()) @map("fecha_declaracion")
+    fechaConfirmacion DateTime(precision: 6)?          @map("fecha_confirmacion")
+    devolucionPagos   DevolucionPago[]
+    servicio          Servicio                         @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict, map: "pago_id_servicio_fkey", index: false)
+
+    @@check(expression: sql`((fecha_confirmacion IS NULL) OR (fecha_confirmacion >= fecha_declaracion))`, map: "pago_check")
+    @@check(expression: sql`(monto > (0)::numeric)`, map: "pago_monto_check")
+    @@map("pago")
+  }
+
+  model DevolucionPago {
+    idDevolucion Int                              @id(map: "devolucion_pago_pkey") @default(autoincrement()) @map("id_devolucion")
+    idPago       Int                              @map("id_pago")
+    monto        Decimal(precision: 12, scale: 2)
+    motivo       String
+    creadoEn     DateTime(precision: 6)           @default(now()) @map("creado_en")
+    pago         Pago                             @relation(fields: [idPago], references: [idPago], onDelete: Restrict, map: "devolucion_pago_id_pago_fkey")
+
+    @@index([idPago], map: "idx_devolucion_pago_id_pago")
+    @@check(expression: sql`(monto > (0)::numeric)`, map: "devolucion_pago_monto_check")
+    @@check(expression: sql`(length(TRIM(BOTH FROM motivo)) >= 5)`, map: "devolucion_pago_motivo_check")
+    @@map("devolucion_pago")
+  }
+
   model Disponibilidad {
     idDisponibilidad Int                @id(map: "disponibilidad_pkey") @default(autoincrement()) @map("id_disponibilidad")
     idReparador      Int                @map("id_reparador")
@@ -190,8 +219,6 @@ namespace public {
     tipoEvento  String(storage: varchar, length: 60) @map("tipo_evento")
     fechaEvento DateTime(precision: 6)               @default(now()) @map("fecha_evento")
     detalle     String?
-    idServicio  Int?                                 @map("id_servicio")
-    servicio    Servicio?                            @relation(fields: [idServicio], references: [idServicio], onDelete: Cascade, map: "evento_trabajo_id_servicio_fkey", index: false)
     trabajo     Trabajo                              @relation(fields: [idTrabajo], references: [idTrabajo], onDelete: Cascade, map: "evento_trabajo_id_trabajo_fkey", index: false)
     usuario     Usuario?                             @relation(fields: [idUsuario], references: [idUsuario], onDelete: SetNull, map: "evento_trabajo_id_usuario_fkey", index: false)
 
@@ -201,46 +228,26 @@ namespace public {
   model IncrementoPresupuesto {
     idIncremento     Int                              @id(map: "incremento_presupuesto_pkey") @default(autoincrement()) @map("id_incremento")
     idServicio       Int                              @map("id_servicio")
-    idSolicitante    Int?                             @map("id_solicitante")
-    montoAnterior    Decimal(precision: 12, scale: 2) @map("monto_anterior")
     montoNuevo       Decimal(precision: 12, scale: 2) @map("monto_nuevo")
     motivo           String
     estadoAprobacion pg.enum(EstadoAprobacionEnum)    @default("pendiente") @map("estado_aprobacion")
     fechaSolicitud   DateTime(precision: 6)           @default(now()) @map("fecha_solicitud")
     fechaRespuesta   DateTime(precision: 6)?          @map("fecha_respuesta")
     servicio         Servicio                         @relation(fields: [idServicio], references: [idServicio], onDelete: Cascade, map: "incremento_presupuesto_id_servicio_fkey", index: false)
-    usuario          Usuario?                         @relation(fields: [idSolicitante], references: [idUsuario], map: "incremento_presupuesto_id_solicitante_fkey", index: false)
 
-    @@check(expression: sql`(monto_anterior >= (0)::numeric)`, map: "incremento_presupuesto_monto_anterior_check")
     @@check(expression: sql`(monto_nuevo > (0)::numeric)`, map: "incremento_presupuesto_monto_nuevo_check")
     @@map("incremento_presupuesto")
   }
 
-  model Pago {
-    idPago            Int                              @id(map: "pago_pkey") @default(autoincrement()) @map("id_pago")
-    idServicio        Int                              @map("id_servicio")
-    monto             Decimal(precision: 12, scale: 2)
-    metodo            pg.enum(MetodoPagoEnum)
-    comprobanteUrl    String?                          @map("comprobante_url")
-    estado            pg.enum(EstadoPagoEnum)          @default("declarado")
-    fechaDeclaracion  DateTime(precision: 6)           @default(now()) @map("fecha_declaracion")
-    fechaConfirmacion DateTime(precision: 6)?          @map("fecha_confirmacion")
-    servicio          Servicio                         @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict, map: "pago_id_servicio_fkey", index: false)
-
-    @@check(expression: sql`((fecha_confirmacion IS NULL) OR (fecha_confirmacion >= fecha_declaracion))`, map: "pago_check")
-    @@check(expression: sql`(monto > (0)::numeric)`, map: "pago_monto_check")
-    @@map("pago")
-  }
-
   model Reclamo {
     idReclamo      Int                        @id(map: "reclamo_pkey") @default(autoincrement()) @map("id_reclamo")
-    idServicio     Int                        @map("id_servicio")
+    idTrabajo      Int                        @map("id_trabajo")
     idUsuario      Int                        @map("id_usuario")
     motivo         String
     estado         pg.enum(EstadoReclamoEnum) @default("abierto")
     fechaCreacion  DateTime(precision: 6)     @default(now()) @map("fecha_creacion")
     reclamoAccions ReclamoAccion[]
-    servicio       Servicio                   @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict, map: "reclamo_id_servicio_fkey", index: false)
+    trabajo        Trabajo                    @relation(fields: [idTrabajo], references: [idTrabajo], onDelete: Restrict, map: "reclamo_id_trabajo_fkey", index: false)
     usuario        Usuario                    @relation(fields: [idUsuario], references: [idUsuario], onDelete: Restrict, map: "reclamo_id_usuario_fkey", index: false)
 
     @@map("reclamo")
@@ -278,11 +285,11 @@ namespace public {
 
   model Visita {
     idVisita    Int                       @id(map: "visita_pkey") @default(autoincrement()) @map("id_visita")
-    idServicio  Int                       @map("id_servicio")
+    idPropuesta Int                       @map("id_propuesta")
     fechaInicio DateTime(precision: 6)    @map("fecha_inicio")
     fechaFin    DateTime(precision: 6)?   @map("fecha_fin")
     estado      pg.enum(EstadoVisitaEnum) @default("programada")
-    servicio    Servicio                  @relation(fields: [idServicio], references: [idServicio], onDelete: Cascade, map: "visita_id_servicio_fkey", index: false)
+    propuesta   Propuesta                 @relation(fields: [idPropuesta], references: [idPropuesta], onDelete: Cascade, map: "visita_id_propuesta_fkey", index: false)
 
     @@check(expression: sql`((fecha_fin IS NULL) OR (fecha_fin > fecha_inicio))`, map: "visita_check")
     @@map("visita")
@@ -321,8 +328,6 @@ namespace public {
     declarado = "declarado"
     confirmado = "confirmado"
     rechazado = "rechazado"
-    aprovado = "aprovado"
-    aprobado = "aprobado"
     @@map("estado_pago_enum")
   }
 

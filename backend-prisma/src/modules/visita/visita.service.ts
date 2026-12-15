@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -120,13 +120,13 @@ export class VisitaService {
       throw new NotFoundException('Visita no encontrada');
     }
 
-    if (!visita.servicio) {
+    if (!visita.propuesta) {
       throw new NotFoundException(
-        'Servicio asociado a la visita no encontrado',
+        'Propuesta asociada a la visita no encontrada',
       );
     }
 
-    const propuesta = visita.servicio.propuesta;
+    const propuesta = visita.propuesta;
     if (!propuesta || !propuesta.trabajo) {
       throw new NotFoundException(
         'Participantes asociados a la visita no encontrados',
@@ -176,14 +176,14 @@ export class VisitaService {
       throw new NotFoundException('Visita no encontrada');
     }
 
-    if (!visita.servicio?.propuesta) {
+    if (!visita.propuesta) {
       throw new NotFoundException(
-        'No se encontró el servicio asociado a la visita',
+        'No se encontró la propuesta asociada a la visita',
       );
     }
 
     if (
-      visita.servicio.propuesta.idReparador !==
+      visita.propuesta.idReparador !==
       datos_realizacion.id_reparador
     ) {
       throw new ForbiddenException(
@@ -194,15 +194,6 @@ export class VisitaService {
     if (visita.estado !== 'programada') {
       throw new BadRequestException(
         'Solo se pueden realizar visitas que estén programadas',
-      );
-    }
-
-    if (
-      visita.servicio.estado === 'completado' ||
-      visita.servicio.estado === 'cancelado'
-    ) {
-      throw new BadRequestException(
-        'No se puede realizar una visita de un servicio completado o cancelado',
       );
     }
 

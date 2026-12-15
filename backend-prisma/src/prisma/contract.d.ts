@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'fb0e2a46c459f9e0925092c8bad62172a79afff49cf36ba094e97aa130129940'>;
+  StorageHashBase<'82ca3a9a9c79b9450abcdc1e63630e8084aab3de2167af422b61127732b9ad96'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
@@ -291,8 +291,8 @@ type FieldTypeOverrides = {
       };
       readonly Pago: {
         readonly estado: {
-          readonly output: 'declarado' | 'confirmado' | 'rechazado' | 'aprovado' | 'aprobado';
-          readonly input: 'declarado' | 'confirmado' | 'rechazado' | 'aprovado' | 'aprobado';
+          readonly output: 'declarado' | 'confirmado' | 'rechazado';
+          readonly input: 'declarado' | 'confirmado' | 'rechazado';
         };
         readonly metodo: {
           readonly output: 'efectivo' | 'qr' | 'transferencia';
@@ -374,8 +374,8 @@ type ColumnTypeOverrides = {
     };
     readonly pago: {
       readonly estado: {
-        readonly output: 'declarado' | 'confirmado' | 'rechazado' | 'aprovado' | 'aprobado';
-        readonly input: 'declarado' | 'confirmado' | 'rechazado' | 'aprovado' | 'aprobado';
+        readonly output: 'declarado' | 'confirmado' | 'rechazado';
+        readonly input: 'declarado' | 'confirmado' | 'rechazado';
       };
       readonly metodo: {
         readonly output: 'efectivo' | 'qr' | 'transferencia';
@@ -474,6 +474,15 @@ export namespace Models {
     trabajo: public_Trabajo;
     readonly [RelationKeys]?: 'categoria' | 'trabajo';
   };
+  export type public_DevolucionPago = {
+    creadoEn: FieldOutputTypes['public']['DevolucionPago']['creadoEn'];
+    idDevolucion: FieldOutputTypes['public']['DevolucionPago']['idDevolucion'];
+    idPago: FieldOutputTypes['public']['DevolucionPago']['idPago'];
+    monto: FieldOutputTypes['public']['DevolucionPago']['monto'];
+    motivo: FieldOutputTypes['public']['DevolucionPago']['motivo'];
+    pago: public_Pago;
+    readonly [RelationKeys]?: 'pago';
+  };
   export type public_Disponibilidad = {
     diaSemana: FieldOutputTypes['public']['Disponibilidad']['diaSemana'];
     horaFin: FieldOutputTypes['public']['Disponibilidad']['horaFin'];
@@ -506,14 +515,12 @@ export namespace Models {
     detalle: FieldOutputTypes['public']['EventoTrabajo']['detalle'];
     fechaEvento: FieldOutputTypes['public']['EventoTrabajo']['fechaEvento'];
     idEvento: FieldOutputTypes['public']['EventoTrabajo']['idEvento'];
-    idServicio: FieldOutputTypes['public']['EventoTrabajo']['idServicio'];
     idTrabajo: FieldOutputTypes['public']['EventoTrabajo']['idTrabajo'];
     idUsuario: FieldOutputTypes['public']['EventoTrabajo']['idUsuario'];
     tipoEvento: FieldOutputTypes['public']['EventoTrabajo']['tipoEvento'];
-    servicio: public_Servicio | null;
     trabajo: public_Trabajo;
     usuario: public_Usuario | null;
-    readonly [RelationKeys]?: 'servicio' | 'trabajo' | 'usuario';
+    readonly [RelationKeys]?: 'trabajo' | 'usuario';
   };
   export type public_IncrementoPresupuesto = {
     estadoAprobacion: FieldOutputTypes['public']['IncrementoPresupuesto']['estadoAprobacion'];
@@ -521,13 +528,10 @@ export namespace Models {
     fechaSolicitud: FieldOutputTypes['public']['IncrementoPresupuesto']['fechaSolicitud'];
     idIncremento: FieldOutputTypes['public']['IncrementoPresupuesto']['idIncremento'];
     idServicio: FieldOutputTypes['public']['IncrementoPresupuesto']['idServicio'];
-    idSolicitante: FieldOutputTypes['public']['IncrementoPresupuesto']['idSolicitante'];
-    montoAnterior: FieldOutputTypes['public']['IncrementoPresupuesto']['montoAnterior'];
     montoNuevo: FieldOutputTypes['public']['IncrementoPresupuesto']['montoNuevo'];
     motivo: FieldOutputTypes['public']['IncrementoPresupuesto']['motivo'];
     servicio: public_Servicio;
-    usuario: public_Usuario | null;
-    readonly [RelationKeys]?: 'servicio' | 'usuario';
+    readonly [RelationKeys]?: 'servicio';
   };
   export type public_Pago = {
     comprobanteUrl: FieldOutputTypes['public']['Pago']['comprobanteUrl'];
@@ -538,8 +542,9 @@ export namespace Models {
     idServicio: FieldOutputTypes['public']['Pago']['idServicio'];
     metodo: FieldOutputTypes['public']['Pago']['metodo'];
     monto: FieldOutputTypes['public']['Pago']['monto'];
+    devolucionPagos: public_DevolucionPago[];
     servicio: public_Servicio;
-    readonly [RelationKeys]?: 'servicio';
+    readonly [RelationKeys]?: 'devolucionPagos' | 'servicio';
   };
   export type public_PerfilTrabajador = {
     estadoAprobacion: FieldOutputTypes['public']['PerfilTrabajador']['estadoAprobacion'];
@@ -566,19 +571,20 @@ export namespace Models {
     perfilTrabajador: public_PerfilTrabajador;
     servicio: public_Servicio | null;
     trabajo: public_Trabajo;
-    readonly [RelationKeys]?: 'perfilTrabajador' | 'servicio' | 'trabajo';
+    visitas: public_Visita[];
+    readonly [RelationKeys]?: 'perfilTrabajador' | 'servicio' | 'trabajo' | 'visitas';
   };
   export type public_Reclamo = {
     estado: FieldOutputTypes['public']['Reclamo']['estado'];
     fechaCreacion: FieldOutputTypes['public']['Reclamo']['fechaCreacion'];
     idReclamo: FieldOutputTypes['public']['Reclamo']['idReclamo'];
-    idServicio: FieldOutputTypes['public']['Reclamo']['idServicio'];
+    idTrabajo: FieldOutputTypes['public']['Reclamo']['idTrabajo'];
     idUsuario: FieldOutputTypes['public']['Reclamo']['idUsuario'];
     motivo: FieldOutputTypes['public']['Reclamo']['motivo'];
     reclamoAccions: public_ReclamoAccion[];
-    servicio: public_Servicio;
+    trabajo: public_Trabajo;
     usuario: public_Usuario;
-    readonly [RelationKeys]?: 'reclamoAccions' | 'servicio' | 'usuario';
+    readonly [RelationKeys]?: 'reclamoAccions' | 'trabajo' | 'usuario';
   };
   export type public_ReclamoAccion = {
     descripcion: FieldOutputTypes['public']['ReclamoAccion']['descripcion'];
@@ -603,20 +609,10 @@ export namespace Models {
     idPropuesta: FieldOutputTypes['public']['Servicio']['idPropuesta'];
     idServicio: FieldOutputTypes['public']['Servicio']['idServicio'];
     calificacions: public_Calificacion[];
-    eventoTrabajos: public_EventoTrabajo[];
     incrementoPresupuestos: public_IncrementoPresupuesto[];
     pagos: public_Pago[];
     propuesta: public_Propuesta;
-    reclamos: public_Reclamo[];
-    visitas: public_Visita[];
-    readonly [RelationKeys]?:
-      | 'calificacions'
-      | 'eventoTrabajos'
-      | 'incrementoPresupuestos'
-      | 'pagos'
-      | 'propuesta'
-      | 'reclamos'
-      | 'visitas';
+    readonly [RelationKeys]?: 'calificacions' | 'incrementoPresupuestos' | 'pagos' | 'propuesta';
   };
   export type public_Trabajo = {
     deletedAt: FieldOutputTypes['public']['Trabajo']['deletedAt'];
@@ -635,9 +631,15 @@ export namespace Models {
     documentoTrabajos: public_DocumentoTrabajo[];
     eventoTrabajos: public_EventoTrabajo[];
     propuestas: public_Propuesta[];
+    reclamos: public_Reclamo[];
     usuario: public_Usuario;
     readonly [RelationKeys]?:
-      'categoriaTrabajos' | 'documentoTrabajos' | 'eventoTrabajos' | 'propuestas' | 'usuario';
+      | 'categoriaTrabajos'
+      | 'documentoTrabajos'
+      | 'eventoTrabajos'
+      | 'propuestas'
+      | 'reclamos'
+      | 'usuario';
   };
   export type public_Usuario = {
     deletedAt: FieldOutputTypes['public']['Usuario']['deletedAt'];
@@ -651,7 +653,6 @@ export namespace Models {
     calificacionsCalificacion: public_Calificacion[];
     documentoUsuarios: public_DocumentoUsuario[];
     eventoTrabajos: public_EventoTrabajo[];
-    incrementoPresupuestos: public_IncrementoPresupuesto[];
     perfilTrabajador: public_PerfilTrabajador | null;
     reclamoAccions: public_ReclamoAccion[];
     reclamos: public_Reclamo[];
@@ -662,7 +663,6 @@ export namespace Models {
       | 'calificacionsCalificacion'
       | 'documentoUsuarios'
       | 'eventoTrabajos'
-      | 'incrementoPresupuestos'
       | 'perfilTrabajador'
       | 'reclamoAccions'
       | 'reclamos'
@@ -680,10 +680,10 @@ export namespace Models {
     estado: FieldOutputTypes['public']['Visita']['estado'];
     fechaFin: FieldOutputTypes['public']['Visita']['fechaFin'];
     fechaInicio: FieldOutputTypes['public']['Visita']['fechaInicio'];
-    idServicio: FieldOutputTypes['public']['Visita']['idServicio'];
+    idPropuesta: FieldOutputTypes['public']['Visita']['idPropuesta'];
     idVisita: FieldOutputTypes['public']['Visita']['idVisita'];
-    servicio: public_Servicio;
-    readonly [RelationKeys]?: 'servicio';
+    propuesta: public_Propuesta;
+    readonly [RelationKeys]?: 'propuesta';
   };
   export type public_ZonaReparador = {
     etiqueta: FieldOutputTypes['public']['ZonaReparador']['etiqueta'];
@@ -705,6 +705,7 @@ export declare const models: {
     Categoria: Models.public_Categoria;
     CategoriaReparador: Models.public_CategoriaReparador;
     CategoriaTrabajo: Models.public_CategoriaTrabajo;
+    DevolucionPago: Models.public_DevolucionPago;
     Disponibilidad: Models.public_Disponibilidad;
     DocumentoTrabajo: Models.public_DocumentoTrabajo;
     DocumentoUsuario: Models.public_DocumentoUsuario;
@@ -977,6 +978,74 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly devolucion_pago: {
+              columns: {
+                readonly creado_en: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 6 };
+                  readonly many: false;
+                };
+                readonly id_devolucion: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly id_pago: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly monto: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly motivo: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: {
+                readonly columns: readonly ['id_devolucion'];
+                readonly name: 'devolucion_pago_pkey';
+              };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'idx_devolucion_pago_id_pago';
+                  readonly columns: readonly ['id_pago'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'devolucion_pago';
+                    readonly columns: readonly ['id_pago'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pago';
+                    readonly columns: readonly ['id_pago'];
+                  };
+                  readonly name: 'devolucion_pago_id_pago_fkey';
+                },
+              ];
+            };
             readonly disponibilidad: {
               columns: {
                 readonly dia_semana: {
@@ -1202,12 +1271,6 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
-                readonly id_servicio: {
-                  readonly dataType: 'pg/int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
                 readonly id_trabajo: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -1235,19 +1298,6 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [];
               foreignKeys: readonly [
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'evento_trabajo';
-                    readonly columns: readonly ['id_servicio'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'servicio';
-                    readonly columns: readonly ['id_servicio'];
-                  };
-                  readonly name: 'evento_trabajo_id_servicio_fkey';
-                },
                 {
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -1320,19 +1370,6 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
-                readonly id_solicitante: {
-                  readonly dataType: 'pg/int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
-                readonly monto_anterior: {
-                  readonly dataType: 'pg/numeric';
-                  readonly codecId: 'pg/numeric@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
-                  readonly many: false;
-                };
                 readonly monto_nuevo: {
                   readonly dataType: 'pg/numeric';
                   readonly codecId: 'pg/numeric@1';
@@ -1366,19 +1403,6 @@ type ContractBase = Omit<
                     readonly columns: readonly ['id_servicio'];
                   };
                   readonly name: 'incremento_presupuesto_id_servicio_fkey';
-                },
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'incremento_presupuesto';
-                    readonly columns: readonly ['id_solicitante'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'usuario';
-                    readonly columns: readonly ['id_usuario'];
-                  };
-                  readonly name: 'incremento_presupuesto_id_solicitante_fkey';
                 },
               ];
             };
@@ -1663,7 +1687,7 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
-                readonly id_servicio: {
+                readonly id_trabajo: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
@@ -1693,14 +1717,14 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'reclamo';
-                    readonly columns: readonly ['id_servicio'];
+                    readonly columns: readonly ['id_trabajo'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'servicio';
-                    readonly columns: readonly ['id_servicio'];
+                    readonly tableName: 'trabajo';
+                    readonly columns: readonly ['id_trabajo'];
                   };
-                  readonly name: 'reclamo_id_servicio_fkey';
+                  readonly name: 'reclamo_id_trabajo_fkey';
                 },
                 {
                   readonly source: {
@@ -2149,7 +2173,7 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 6 };
                   readonly many: false;
                 };
-                readonly id_servicio: {
+                readonly id_propuesta: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
@@ -2177,14 +2201,14 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'visita';
-                    readonly columns: readonly ['id_servicio'];
+                    readonly columns: readonly ['id_propuesta'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'servicio';
-                    readonly columns: readonly ['id_servicio'];
+                    readonly tableName: 'propuesta';
+                    readonly columns: readonly ['id_propuesta'];
                   };
-                  readonly name: 'visita_id_servicio_fkey';
+                  readonly name: 'visita_id_propuesta_fkey';
                 },
               ];
             };
@@ -2276,13 +2300,7 @@ type ContractBase = Omit<
             };
             readonly EstadoPagoEnum: {
               readonly kind: 'valueSet';
-              readonly values: readonly [
-                'declarado',
-                'confirmado',
-                'rechazado',
-                'aprovado',
-                'aprobado',
-              ];
+              readonly values: readonly ['declarado', 'confirmado', 'rechazado'];
             };
             readonly EstadoPropuestaEnum: {
               readonly kind: 'valueSet';
@@ -2335,6 +2353,10 @@ type ContractBase = Omit<
     readonly categoria_trabajo: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'CategoriaTrabajo';
+    };
+    readonly devolucion_pago: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'DevolucionPago';
     };
     readonly disponibilidad: {
       readonly namespace: 'public' & NamespaceId;
@@ -2612,6 +2634,60 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly DevolucionPago: {
+            readonly fields: {
+              readonly creadoEn: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 6 };
+                };
+              };
+              readonly idDevolucion: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly idPago: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly monto: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                };
+              };
+              readonly motivo: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly pago: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Pago' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['idPago'];
+                  readonly targetFields: readonly ['idPago'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'devolucion_pago';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly creadoEn: { readonly column: 'creado_en' };
+                readonly idDevolucion: { readonly column: 'id_devolucion' };
+                readonly idPago: { readonly column: 'id_pago' };
+                readonly monto: { readonly column: 'monto' };
+                readonly motivo: { readonly column: 'motivo' };
+              };
+            };
+          };
           readonly Disponibilidad: {
             readonly fields: {
               readonly diaSemana: {
@@ -2802,10 +2878,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
-              readonly idServicio: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
               readonly idTrabajo: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -2824,18 +2896,6 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
-              readonly servicio: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Servicio';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: true;
-                readonly on: {
-                  readonly localFields: readonly ['idServicio'];
-                  readonly targetFields: readonly ['idServicio'];
-                };
-              };
               readonly trabajo: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2868,7 +2928,6 @@ type ContractBase = Omit<
                 readonly detalle: { readonly column: 'detalle' };
                 readonly fechaEvento: { readonly column: 'fecha_evento' };
                 readonly idEvento: { readonly column: 'id_evento' };
-                readonly idServicio: { readonly column: 'id_servicio' };
                 readonly idTrabajo: { readonly column: 'id_trabajo' };
                 readonly idUsuario: { readonly column: 'id_usuario' };
                 readonly tipoEvento: { readonly column: 'tipo_evento' };
@@ -2909,18 +2968,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
-              readonly idSolicitante: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
-              readonly montoAnterior: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/numeric@1';
-                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
-                };
-              };
               readonly montoNuevo: {
                 readonly nullable: false;
                 readonly type: {
@@ -2947,18 +2994,6 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['idServicio'];
                 };
               };
-              readonly usuario: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Usuario';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: true;
-                readonly on: {
-                  readonly localFields: readonly ['idSolicitante'];
-                  readonly targetFields: readonly ['idUsuario'];
-                };
-              };
             };
             readonly storage: {
               readonly table: 'incremento_presupuesto';
@@ -2969,8 +3004,6 @@ type ContractBase = Omit<
                 readonly fechaSolicitud: { readonly column: 'fecha_solicitud' };
                 readonly idIncremento: { readonly column: 'id_incremento' };
                 readonly idServicio: { readonly column: 'id_servicio' };
-                readonly idSolicitante: { readonly column: 'id_solicitante' };
-                readonly montoAnterior: { readonly column: 'monto_anterior' };
                 readonly montoNuevo: { readonly column: 'monto_nuevo' };
                 readonly motivo: { readonly column: 'motivo' };
               };
@@ -3032,6 +3065,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly devolucionPagos: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DevolucionPago';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['idPago'];
+                  readonly targetFields: readonly ['idPago'];
+                };
+              };
               readonly servicio: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3239,6 +3283,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['idTrabajo'];
                 };
               };
+              readonly visitas: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Visita';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['idPropuesta'];
+                  readonly targetFields: readonly ['idPropuesta'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'propuesta';
@@ -3278,7 +3333,7 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
-              readonly idServicio: {
+              readonly idTrabajo: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
@@ -3303,16 +3358,16 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['idReclamo'];
                 };
               };
-              readonly servicio: {
+              readonly trabajo: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Servicio';
+                  readonly model: 'Trabajo';
                 };
                 readonly cardinality: 'N:1';
                 readonly nullable: false;
                 readonly on: {
-                  readonly localFields: readonly ['idServicio'];
-                  readonly targetFields: readonly ['idServicio'];
+                  readonly localFields: readonly ['idTrabajo'];
+                  readonly targetFields: readonly ['idTrabajo'];
                 };
               };
               readonly usuario: {
@@ -3335,7 +3390,7 @@ type ContractBase = Omit<
                 readonly estado: { readonly column: 'estado' };
                 readonly fechaCreacion: { readonly column: 'fecha_creacion' };
                 readonly idReclamo: { readonly column: 'id_reclamo' };
-                readonly idServicio: { readonly column: 'id_servicio' };
+                readonly idTrabajo: { readonly column: 'id_trabajo' };
                 readonly idUsuario: { readonly column: 'id_usuario' };
                 readonly motivo: { readonly column: 'motivo' };
               };
@@ -3490,17 +3545,6 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['idServicio'];
                 };
               };
-              readonly eventoTrabajos: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'EventoTrabajo';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['idServicio'];
-                  readonly targetFields: readonly ['idServicio'];
-                };
-              };
               readonly incrementoPresupuestos: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3530,28 +3574,6 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['idPropuesta'];
                   readonly targetFields: readonly ['idPropuesta'];
-                };
-              };
-              readonly reclamos: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Reclamo';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['idServicio'];
-                  readonly targetFields: readonly ['idServicio'];
-                };
-              };
-              readonly visitas: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Visita';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['idServicio'];
-                  readonly targetFields: readonly ['idServicio'];
                 };
               };
             };
@@ -3695,6 +3717,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['idTrabajo'];
                 };
               };
+              readonly reclamos: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Reclamo';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['idTrabajo'];
+                  readonly targetFields: readonly ['idTrabajo'];
+                };
+              };
               readonly usuario: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3825,17 +3858,6 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['idUsuario'];
                   readonly targetFields: readonly ['idUsuario'];
-                };
-              };
-              readonly incrementoPresupuestos: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'IncrementoPresupuesto';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['idUsuario'];
-                  readonly targetFields: readonly ['idSolicitante'];
                 };
               };
               readonly perfilTrabajador: {
@@ -3978,7 +4000,7 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 6 };
                 };
               };
-              readonly idServicio: {
+              readonly idPropuesta: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
@@ -3988,16 +4010,16 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
-              readonly servicio: {
+              readonly propuesta: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Servicio';
+                  readonly model: 'Propuesta';
                 };
                 readonly cardinality: 'N:1';
                 readonly nullable: false;
                 readonly on: {
-                  readonly localFields: readonly ['idServicio'];
-                  readonly targetFields: readonly ['idServicio'];
+                  readonly localFields: readonly ['idPropuesta'];
+                  readonly targetFields: readonly ['idPropuesta'];
                 };
               };
             };
@@ -4008,7 +4030,7 @@ type ContractBase = Omit<
                 readonly estado: { readonly column: 'estado' };
                 readonly fechaFin: { readonly column: 'fecha_fin' };
                 readonly fechaInicio: { readonly column: 'fecha_inicio' };
-                readonly idServicio: { readonly column: 'id_servicio' };
+                readonly idPropuesta: { readonly column: 'id_propuesta' };
                 readonly idVisita: { readonly column: 'id_visita' };
               };
             };
