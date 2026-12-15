@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Headers, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Headers, Post } from '@nestjs/common';
 import { RegistroUsuarioDto } from '../modules/usuario/dto/registro-usuario.dto';
 import { RolUsuario } from '../modules/usuario/rol-usuario.type';
 import { UsuarioService } from '../modules/usuario/usuario.service';
@@ -37,7 +37,9 @@ export class AuthController {
     perfil_reparador?: RegistroUsuarioDto['perfil_reparador'];
     documentos?: RegistroUsuarioDto['documentos'];
   }) {
-    const rolRaw = String(body.rol_inicial ?? body.rol ?? '').toLowerCase();
+    const rolRaw = String(body.rol_inicial ?? body.rol ?? '').trim().toLowerCase();
+    if (['admin', 'administrador'].includes(rolRaw)) throw new ForbiddenException('No se permite registrar administradores');
+    if (rolRaw && !['cliente', 'trabajador', 'reparador', 'empresa'].includes(rolRaw)) throw new BadRequestException('Rol no valido');
     if (rolRaw.includes('empresa')) {
       throw new BadRequestException('El rol empresa aun no esta habilitado');
     }
@@ -54,6 +56,7 @@ export class AuthController {
 
   @Post('login')
   async login(@Body() body: { email?: string; password?: string }) {
+    if (typeof body.email !== 'string' || typeof body.password !== 'string' || body.email.length > 254 || body.password.length > 1024) throw new BadRequestException('Credenciales no validas');
     const usuario = this.traducirUsuario(
       await this.usuarioService.loginUsuario(body.email ?? '', body.password ?? ''),
     );

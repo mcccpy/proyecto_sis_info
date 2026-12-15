@@ -63,3 +63,20 @@ export interface PerfilTrabajador {
     disponibilidad: string;
     categoria?: Categoria | null;
 }
+
+export interface DevolucionPago {
+    idDevolucion: number;
+    idPago: number;
+    monto: string | number;
+    motivo: string;
+    creadoEn: string;
+}
+
+export interface ResumenDevolucionesPago {
+    id_pago: number;
+    monto_pago?: number;
+    total_devuelto: number;
+    saldo_disponible: number;
+    devoluciones: DevolucionPago[];
+    devolucion?: DevolucionPago;
+}

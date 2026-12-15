@@ -1657,8 +1657,8 @@
                                     <!-- ================================= -->
 
                                     @if (
-                                        o.estado === 'pendiente' &&
-                                        s.estado === 'ACTIVA'
+                                        (o.estado || '').toUpperCase() === 'PENDIENTE' &&
+                                        (s.estado || '').toUpperCase() === 'ACTIVA'
                                     ) {
 
                                         <button

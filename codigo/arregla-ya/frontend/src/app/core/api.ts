@@ -103,6 +103,8 @@ export class AuthService {
 
     // Usuario que inicio sesion
     usuario = signal<Usuario | null>(this.leerUsuario());
+    private comprobacionSesion: Promise<boolean> | null = null;
+    private versionSesion = 0;
 
 
     // --------------------------------------
@@ -197,6 +199,8 @@ export class AuthService {
     }) {
 
         const usuario = this.normalizarUsuario(respuesta.usuario);
+        this.versionSesion++;
+        this.comprobacionSesion = null;
         localStorage.setItem('ay_token', respuesta.token);
         localStorage.setItem('ay_usuario', JSON.stringify(usuario));
         this.usuario.set(usuario);
@@ -207,34 +211,29 @@ export class AuthService {
     // 4.5 COMPROBAR SESION
     // --------------------------------------
 
-    async comprobar() {
-
-        const token = localStorage.getItem('ay_token');
-
-        if (!token) {
-            return;
-        }
-
+    async comprobar(): Promise<boolean> {
+        if (typeof localStorage === 'undefined') return false;
+        if (this.comprobacionSesion) return this.comprobacionSesion;
+        if (!localStorage.getItem('ay_token')) { this.salir(); return false; }
+        const version = this.versionSesion;
+        const solicitud = this.verificarSesion(version);
+        this.comprobacionSesion = solicitud;
+        try { return await solicitud; }
+        finally { if (this.comprobacionSesion === solicitud) this.comprobacionSesion = null; }
+    }
+    private async verificarSesion(version: number): Promise<boolean> {
         try {
-
-            const usuario = await firstValueFrom(
-
-                this.http.get<Usuario>(
-                    `${API_URL}/auth/perfil`
-                )
-
-            );
-
+            const usuario = await firstValueFrom(this.http.get<Usuario>(`${API_URL}/auth/perfil`));
+            if (version !== this.versionSesion) return false;
             const normalizado = this.normalizarUsuario(usuario);
             this.usuario.set(normalizado);
             localStorage.setItem('ay_usuario', JSON.stringify(normalizado));
-
-        } catch (error) {
-
-            this.salir();
+            return true;
+        } catch {
+            if (version === this.versionSesion) this.salir();
+            return false;
         }
     }
-
 
     private normalizarUsuario(raw: unknown): Usuario {
         const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -257,10 +256,12 @@ export class AuthService {
     // --------------------------------------
 
     salir() {
-
-        localStorage.removeItem('ay_token');
-
-        localStorage.removeItem('ay_usuario');
+        this.versionSesion++;
+        this.comprobacionSesion = null;
+        if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem('ay_token');
+            localStorage.removeItem('ay_usuario');
+        }
 
         this.usuario.set(null);
     }
