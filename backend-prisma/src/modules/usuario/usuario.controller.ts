@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
+  ForbiddenException,
   Param,
   ParseIntPipe,
   Patch,
@@ -23,12 +25,28 @@ import {
   FiltroModeracionReparadoresDto,
 } from './dto/filtros-admin.dto';
 import { RegistroUsuarioDto } from './dto/registro-usuario.dto';
+import { SesionService } from '../../auth/sesion.service';
 import { UsuarioService } from './usuario.service';
 
 /** Expone las rutas de cuenta y delega las reglas al servicio de usuarios. */
 @Controller('usuario')
 export class UsuarioController {
-  constructor(private readonly usuarioService: UsuarioService) {}
+  constructor(
+    private readonly usuarioService: UsuarioService,
+    private readonly sesiones: SesionService,
+  ) {}
+
+  /** Obtiene la identidad exclusivamente desde el token firmado. */
+  private obtenerIdAutenticado(autorizacion?: string): number {
+    return this.sesiones.verificar(autorizacion);
+  }
+
+  /** Impide que una cuenta opere sobre el perfil de otra persona. */
+  private verificarPropietario(idSolicitado: number, idAutenticado: number): void {
+    if (idSolicitado !== idAutenticado) {
+      throw new ForbiddenException('No puedes modificar la cuenta de otro usuario');
+    }
+  }
 
   /** Registra una cuenta con el rol elegido durante el alta. */
   @Post('registro')
@@ -39,11 +57,13 @@ export class UsuarioController {
   /** Lista solicitudes de inscripción priorizando las que esperan revisión. */
   @Get('admin/reparadores')
   listarSolicitudesReparadores(
+    @Headers('authorization') autorizacion: string | undefined,
     @Query() filtros: FiltroModeracionReparadoresDto,
   ) {
+    const id_admin = this.obtenerIdAutenticado(autorizacion);
     return this.usuarioService.listarSolicitudesReparadores(
-      filtros.id_admin,
-      filtros,
+      id_admin,
+      { ...filtros, id_admin },
     );
   }
 
@@ -51,10 +71,12 @@ export class UsuarioController {
   @Get('admin/reparadores/:id_reparador')
   obtenerDetalleReparadorAdmin(
     @Param('id_reparador', ParseIntPipe) id_reparador: number,
-    @Query() consulta_admin: ConsultaAdminDto,
+    @Headers('authorization') autorizacion: string | undefined,
+    @Query() _consulta_admin: ConsultaAdminDto,
   ) {
+    const id_admin = this.obtenerIdAutenticado(autorizacion);
     return this.usuarioService.obtenerDetalleReparadorAdmin(
-      consulta_admin.id_admin,
+      id_admin,
       id_reparador,
     );
   }
@@ -63,20 +85,26 @@ export class UsuarioController {
   @Patch('admin/reparadores/:id_reparador/estado')
   dictaminarPerfilReparador(
     @Param('id_reparador', ParseIntPipe) id_reparador: number,
+    @Headers('authorization') autorizacion: string | undefined,
     @Body() dictamen: DictamenReparadorDto,
   ) {
+    const id_admin = this.obtenerIdAutenticado(autorizacion);
     return this.usuarioService.dictaminarPerfilReparador(
       id_reparador,
-      dictamen,
+      { ...dictamen, id_admin },
     );
   }
 
   /** Lista documentos asociados a usuarios que tienen el rol cliente. */
   @Get('admin/documentos-clientes')
-  listarDocumentosClientes(@Query() filtros: FiltroDocumentosClientesDto) {
+  listarDocumentosClientes(
+    @Headers('authorization') autorizacion: string | undefined,
+    @Query() filtros: FiltroDocumentosClientesDto,
+  ) {
+    const id_admin = this.obtenerIdAutenticado(autorizacion);
     return this.usuarioService.listarDocumentosClientes(
-      filtros.id_admin,
-      filtros,
+      id_admin,
+      { ...filtros, id_admin },
     );
   }
 
@@ -84,42 +112,69 @@ export class UsuarioController {
   @Patch('admin/documentos-usuario/:id_documento/estado')
   revisarDocumentoUsuario(
     @Param('id_documento', ParseIntPipe) id_documento: number,
+    @Headers('authorization') autorizacion: string | undefined,
     @Body() dictamen: DictamenDocumentoDto,
   ) {
-    return this.usuarioService.revisarDocumentoUsuario(id_documento, dictamen);
+    const id_admin = this.obtenerIdAutenticado(autorizacion);
+    return this.usuarioService.revisarDocumentoUsuario(
+      id_documento,
+      { ...dictamen, id_admin },
+    );
   }
 
   /** Lista los roles existentes después de validar la cuenta administradora. */
   @Get('admin/roles')
-  listarRolesAdmin(@Query('id_admin', ParseIntPipe) id_admin: number) {
+  listarRolesAdmin(
+    @Headers('authorization') autorizacion: string | undefined,
+  ) {
+    const id_admin = this.obtenerIdAutenticado(autorizacion);
     return this.usuarioService.listarRolesAdmin(id_admin);
   }
 
   /** Crea un rol personalizado desde el panel administrativo. */
   @Post('admin/roles')
-  crearRolAdmin(@Body() datos_rol: CrearRolAdminDto) {
-    return this.usuarioService.crearRolAdmin(datos_rol);
+  crearRolAdmin(
+    @Headers('authorization') autorizacion: string | undefined,
+    @Body() datos_rol: CrearRolAdminDto,
+  ) {
+    const id_admin = this.obtenerIdAutenticado(autorizacion);
+    return this.usuarioService.crearRolAdmin({ ...datos_rol, id_admin });
   }
 
   /** Elimina un rol personalizado y conserva protegidos los roles base. */
   @Delete('admin/roles/:id_rol')
   eliminarRolAdmin(
     @Param('id_rol', ParseIntPipe) id_rol: number,
-    @Query('id_admin', ParseIntPipe) id_admin: number,
+    @Headers('authorization') autorizacion: string | undefined,
   ) {
+    const id_admin = this.obtenerIdAutenticado(autorizacion);
     return this.usuarioService.eliminarRolAdmin(id_admin, id_rol);
   }
 
   /** Asigna un rol existente a una cuenta indicada por el administrador. */
   @Post('admin/usuario-rol')
-  asignarRolManualAdmin(@Body() datos_asignacion: AsignarRevocarRolDto) {
-    return this.usuarioService.asignarRolManualAdmin(datos_asignacion);
+  asignarRolManualAdmin(
+    @Headers('authorization') autorizacion: string | undefined,
+    @Body() datos_asignacion: AsignarRevocarRolDto,
+  ) {
+    const id_admin = this.obtenerIdAutenticado(autorizacion);
+    return this.usuarioService.asignarRolManualAdmin({
+      ...datos_asignacion,
+      id_admin,
+    });
   }
 
   /** Revoca un rol asignado a una cuenta indicada por el administrador. */
   @Delete('admin/usuario-rol')
-  revocarRolManualAdmin(@Body() datos_asignacion: AsignarRevocarRolDto) {
-    return this.usuarioService.revocarRolManualAdmin(datos_asignacion);
+  revocarRolManualAdmin(
+    @Headers('authorization') autorizacion: string | undefined,
+    @Body() datos_asignacion: AsignarRevocarRolDto,
+  ) {
+    const id_admin = this.obtenerIdAutenticado(autorizacion);
+    return this.usuarioService.revocarRolManualAdmin({
+      ...datos_asignacion,
+      id_admin,
+    });
   }
 
   /** Obtiene la cuenta, sus roles, documentos y el perfil profesional asociado. */
@@ -132,17 +187,23 @@ export class UsuarioController {
   @Post(':id/agregar-rol')
   agregarRol(
     @Param('id', ParseIntPipe) idUsuario: number,
+    @Headers('authorization') autorizacion: string | undefined,
     @Body() datosNuevoRol: AgregarRolDto,
   ) {
-    return this.usuarioService.agregarRol(idUsuario, datosNuevoRol);
+    const idAutenticado = this.obtenerIdAutenticado(autorizacion);
+    this.verificarPropietario(idUsuario, idAutenticado);
+    return this.usuarioService.agregarRol(idAutenticado, datosNuevoRol);
   }
 
   /** Selecciona un rol existente para la sesion actual; no lo persiste en la cuenta. */
   @Patch(':id/cambiar-rol')
   cambiarModoRol(
     @Param('id', ParseIntPipe) idUsuario: number,
+    @Headers('authorization') autorizacion: string | undefined,
     @Body() datosCambioRol: CambiarModoRolDto,
   ) {
-    return this.usuarioService.cambiarModoRol(idUsuario, datosCambioRol);
+    const idAutenticado = this.obtenerIdAutenticado(autorizacion);
+    this.verificarPropietario(idUsuario, idAutenticado);
+    return this.usuarioService.cambiarModoRol(idAutenticado, datosCambioRol);
   }
 }
