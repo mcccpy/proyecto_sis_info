@@ -1,61 +1,51 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  ParseIntPipe,
-} from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Headers, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
+import { SesionService } from '../../auth/sesion.service';
 import { PagoService } from './pago.service';
-import { ConfirmarPagoDto } from './dto/confirmar-pago.dto';
 import { DeclararPagoDto } from './dto/declarar-pago.dto';
+import { ConfirmarPagoDto } from './dto/confirmar-pago.dto';
 import { DictamenPagoAdminDto } from './dto/dictamen-pago-admin.dto';
+import { CrearDevolucionParcialDto } from './dto/crear-devolucion-parcial.dto';
 
-/**
- * Expone las rutas HTTP y delega cada operacion al servicio del recurso.
- * Aqui solo se traducen datos de la solicitud; no se implementan reglas de negocio.
- */
 @Controller('pago')
 export class PagoController {
-  constructor(private readonly pagoService: PagoService) {}
-
-  /** Registra un pago declarado por el cliente del servicio. */
+  constructor(private readonly pagoService: PagoService, private readonly sesiones: SesionService) {}
+  private actor(token: string | undefined, declarado?: number) {
+    const id = this.sesiones.verificar(token);
+    if (declarado !== undefined && declarado !== id) throw new ForbiddenException('El usuario indicado no coincide con la sesion');
+    return id;
+  }
   @Post('declarar')
-  declararPago(@Body() datos_pago: DeclararPagoDto) {
-    return this.pagoService.declararPago(datos_pago);
+  declararPago(@Body() datos: DeclararPagoDto, @Headers('authorization') token?: string) {
+    this.actor(token, datos.id_cliente);
+    return this.pagoService.declararPago(datos);
   }
-
-  /** Valida un pago declarado mediante una cuenta administradora. */
   @Patch(':id_pago/confirmar')
-  confirmarPago(
-    @Param('id_pago', ParseIntPipe) id_pago: number,
-    @Body() datos_confirmacion: ConfirmarPagoDto,
-  ) {
-    return this.pagoService.confirmarPago(id_pago, datos_confirmacion);
+  confirmarPago(@Param('id_pago', ParseIntPipe) id: number, @Body() datos: ConfirmarPagoDto, @Headers('authorization') token?: string) {
+    this.actor(token, datos.id_reparador);
+    return this.pagoService.confirmarPago(id, datos);
   }
-
-  /** Aprueba o rechaza un pago mediante una cuenta administradora. */
   @Patch(':id_pago/auditar')
-  aprobarORechazarPagoAdmin(
-    @Param('id_pago', ParseIntPipe) id_pago: number,
-    @Body() datos_dictamen: DictamenPagoAdminDto,
-  ) {
-    return this.pagoService.aprobarORechazarPagoAdmin(
-      id_pago,
-      datos_dictamen,
-    );
+  auditar(@Param('id_pago', ParseIntPipe) id: number, @Body() datos: DictamenPagoAdminDto, @Headers('authorization') token?: string) {
+    this.actor(token, datos.id_admin);
+    return this.pagoService.aprobarORechazarPagoAdmin(id, datos);
   }
-
-  /** Delega al servicio la consulta de todos los registros. */
+  @Get(':id_pago/devoluciones')
+  async listarDevoluciones(@Param('id_pago', ParseIntPipe) id: number, @Headers('authorization') token?: string) {
+    await this.pagoService.verificarAccesoPago(id, this.actor(token));
+    return this.pagoService.listarDevolucionesPorPago(id);
+  }
+  @Post(':id_pago/devoluciones')
+  async registrarDevolucion(@Param('id_pago', ParseIntPipe) id: number, @Body() datos: CrearDevolucionParcialDto, @Headers('authorization') token?: string) {
+    await this.pagoService.verificarAccesoPago(id, this.actor(token), true);
+    return this.pagoService.registrarDevolucionParcial(id, datos);
+  }
   @Get()
-  listarTodos() {
-    return this.pagoService.listarTodos();
+  listar(@Headers('authorization') token?: string) {
+    return this.pagoService.listarPagosUsuario(this.actor(token));
   }
-
-  /** Delega la consulta del registro identificado en la ruta. */
   @Get(':id')
-  obtenerPorId(@Param('id', ParseIntPipe) identificador: number) {
-    return this.pagoService.obtenerPorId(identificador);
+  async obtener(@Param('id', ParseIntPipe) id: number, @Headers('authorization') token?: string) {
+    await this.pagoService.verificarAccesoPago(id, this.actor(token));
+    return this.pagoService.obtenerPorId(id);
   }
 }

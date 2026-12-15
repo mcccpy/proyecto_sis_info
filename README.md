@@ -112,3 +112,7 @@ para revisión antes de incorporarlos a main.
 
 Versión académica en desarrollo, entregada
 para revisión y observaciones del docente.
+
+## Candidata de integración final
+
+Ver [INTEGRACION_FINAL.md](documentos_etc/INTEGRACION_FINAL.md) para decisiones, migraciones y verificación de los tres aportes. Pendiente de compilar y probar en conjunto antes de fusionar a main.
