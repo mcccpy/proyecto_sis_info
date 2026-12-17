@@ -2,7 +2,7 @@
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService, AuthService, mensajeError } from '../core/api';
-import { Categoria, PerfilTrabajador, Propuesta, Solicitud } from '../core/models';
+import { Categoria, IndicadorDemanda, PerfilTrabajador, Propuesta, Solicitud } from '../core/models';
 
 @Component({
   selector: 'app-trabajador',
@@ -24,6 +24,21 @@ import { Categoria, PerfilTrabajador, Propuesta, Solicitud } from '../core/model
   } @else {
     @if (error()) { <div class="alert error">{{ error() }}</div> }
     @if (exito()) { <div class="alert success">{{ exito() }}</div> }
+
+    @if (indicadorDemanda(); as demanda) {
+      @if (demanda.categorias.length === 0) {
+        <div class="alert info" role="status">{{ demanda.mensaje }}</div>
+      } @else {
+        @for (categoria of demanda.categorias; track categoria.idCategoria) {
+          @if (categoria.sinDemanda) {
+            <div class="alert warning" role="status">
+              <strong>Advertencia de demanda:</strong>
+              El servicio de {{ categoria.servicio }} no recibió solicitudes durante los últimos 30 días.
+            </div>
+          }
+        }
+      }
+    }
 
     <div class="tabs">
       <button [class.active]="vista() === 'perfil'" (click)="abrirPerfil()">Mi perfil</button>
@@ -152,6 +167,7 @@ export class TrabajadorComponent implements OnInit {
   auth = inject(AuthService);
   categorias = signal<Categoria[]>([]);
   perfil = signal<PerfilTrabajador | null>(null);
+  indicadorDemanda = signal<IndicadorDemanda | null>(null);
   solicitudes = signal<Solicitud[]>([]);
   ofertas = signal<Propuesta[]>([]);
   vista = signal<'perfil' | 'solicitudes' | 'ofertas'>('perfil');
@@ -173,6 +189,12 @@ export class TrabajadorComponent implements OnInit {
       if (!idUsuario) return;
       const p = await this.api.miPerfilTecnico(idUsuario);
       this.perfil.set(p);
+      // El indicador es complementario: si falla, no debe impedir abrir el portal.
+      try {
+        this.indicadorDemanda.set(await this.api.indicadorDemanda(idUsuario));
+      } catch {
+        this.indicadorDemanda.set(null);
+      }
       this.pf = {
         experiencia: p.experiencia || '',
         zona: p.zona || '',
@@ -212,6 +234,14 @@ export class TrabajadorComponent implements OnInit {
         disponibilidad: this.pf.disponibilidad.trim()
       }) as PerfilTrabajador;
       this.perfil.set(p);
+      const idUsuario = this.auth.usuario()?.id;
+      if (idUsuario) {
+        try {
+          this.indicadorDemanda.set(await this.api.indicadorDemanda(idUsuario));
+        } catch {
+          this.indicadorDemanda.set(null);
+        }
+      }
       this.exito.set('Perfil guardado correctamente. Un administrador debe revisarlo.');
     } catch (e) {
       this.error.set(mensajeError(e));

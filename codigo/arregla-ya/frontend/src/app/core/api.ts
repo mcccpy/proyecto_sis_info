@@ -11,6 +11,7 @@ import { firstValueFrom } from 'rxjs';
 
 import {
     Categoria,
+    IndicadorDemanda,
     PerfilTrabajador,
     Propuesta,
     Rol,
@@ -625,6 +626,12 @@ export class ApiService {
     // --------------------------------------
     // 6.2 VER MI PERFIL TECNICO
     // --------------------------------------
+
+    async indicadorDemanda(idUsuario: number): Promise<IndicadorDemanda> {
+        return firstValueFrom(this.http.get<IndicadorDemanda>(
+            `${API_URL}/trabajo/portal-reparador/${idUsuario}/indicador-demanda`
+        ));
+    }
 
     async miPerfilTecnico(idUsuario: number): Promise<PerfilTrabajador> {
         const raw = await firstValueFrom(this.http.get<unknown>(

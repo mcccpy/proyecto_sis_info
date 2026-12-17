@@ -64,6 +64,23 @@ export interface PerfilTrabajador {
     categoria?: Categoria | null;
 }
 
+// Demanda de las especialidades del trabajador durante los últimos 30 días.
+export interface IndicadorDemandaCategoria {
+    idCategoria: number;
+    servicio: string;
+    solicitudesUltimos30Dias: number;
+    sinDemanda: boolean;
+}
+
+export interface IndicadorDemanda {
+    periodoDias: number;
+    desde?: string;
+    hasta?: string;
+    categorias: IndicadorDemandaCategoria[];
+    totalCategoriasSinDemanda?: number;
+    mensaje: string;
+}
+
 export interface DevolucionPago {
     idDevolucion: number;
     idPago: number;

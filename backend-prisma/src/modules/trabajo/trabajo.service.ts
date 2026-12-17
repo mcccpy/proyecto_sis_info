@@ -288,6 +288,64 @@ export class TrabajoService {
     });
   }
 
+  /**
+   * Resume la demanda reciente de cada categoría ofrecida por el reparador.
+   * Una categoría sin solicitudes nuevas durante 30 días genera una advertencia.
+   */
+  async obtenerIndicadorDemanda(id_reparador: number) {
+    if (!Number.isSafeInteger(id_reparador) || id_reparador <= 0) {
+      throw new BadRequestException('Identificador de reparador no válido');
+    }
+
+    const perfil = await this.obtenerPerfilReparador(id_reparador);
+    const categorias = perfil.categoriaReparadors.map((relacion) => ({
+      id: relacion.idCategoria,
+      nombre: relacion.categoria.nombre,
+    }));
+
+    if (categorias.length === 0) {
+      return {
+        periodoDias: 30,
+        categorias: [],
+        mensaje: 'No tienes especialidades registradas para evaluar la demanda.',
+      };
+    }
+
+    const hasta = new Date();
+    const desde = new Date(hasta.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const trabajos = await this.trabajoRepository.findTrabajosCreadosEnPeriodo(desde, hasta);
+
+    const categorias_con_demanda = categorias.map((categoria) => {
+      const solicitudes = trabajos.filter((trabajo) =>
+        trabajo.categoriaTrabajos.some(
+          (relacion) => relacion.idCategoria === categoria.id,
+        ),
+      ).length;
+
+      return {
+        idCategoria: categoria.id,
+        servicio: categoria.nombre,
+        solicitudesUltimos30Dias: solicitudes,
+        sinDemanda: solicitudes === 0,
+      };
+    });
+
+    const categorias_sin_demanda = categorias_con_demanda
+      .filter((categoria) => categoria.sinDemanda)
+      .map((categoria) => categoria.servicio);
+
+    return {
+      periodoDias: 30,
+      desde: desde.toISOString(),
+      hasta: hasta.toISOString(),
+      categorias: categorias_con_demanda,
+      totalCategoriasSinDemanda: categorias_sin_demanda.length,
+      mensaje: categorias_sin_demanda.length > 0
+        ? `No recibiste solicitudes para: ${categorias_sin_demanda.join(', ')} durante los últimos 30 días.`
+        : 'Todas tus especialidades recibieron solicitudes durante los últimos 30 días.',
+    };
+  }
+
   /** Lista trabajos activos con sus datos de cliente, categorías y documentos. */
   listarTodos() {
     return this.trabajoRepository.findAll();

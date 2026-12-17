@@ -1,6 +1,8 @@
 import {
   Controller,
+  ForbiddenException,
   Get,
+  Headers,
   Post,
   Body,
   Param,
@@ -8,6 +10,8 @@ import {
   Query,
 } from '@nestjs/common';
 import { TrabajoService } from './trabajo.service';
+import { SesionService } from '../../auth/sesion.service';
+import { UsuarioRepository } from '../usuario/usuario.repository';
 import { FiltroDocumentosTrabajosDto } from '../usuario/dto/filtros-admin.dto';
 import { BuscarTecnicosDirectosDto } from './dto/buscar-tecnicos-directos.dto';
 import { CoordenadasReparadorDto } from './dto/coordenadas-reparador.dto';
@@ -25,6 +29,8 @@ export class TrabajoController {
   constructor(
     private readonly trabajoService: TrabajoService,
     private readonly servicioService: ServicioService,
+    private readonly sesiones: SesionService,
+    private readonly usuarios: UsuarioRepository,
   ) {}
 
   /** Adjunta evidencia compartida cuando el usuario participa en el trabajo. */
@@ -61,6 +67,22 @@ export class TrabajoController {
       id_trabajo,
       id_usuario,
     );
+  }
+
+  /** Consulta la demanda de las especialidades del reparador en los últimos 30 días. */
+  @Get('portal-reparador/:id_reparador/indicador-demanda')
+  async obtenerIndicadorDemanda(
+    @Param('id_reparador', ParseIntPipe) id_reparador: number,
+    @Headers('authorization') autorizacion?: string,
+  ) {
+    const id_usuario = this.sesiones.verificar(autorizacion);
+    if (id_usuario !== id_reparador) {
+      throw new ForbiddenException('No puedes consultar el indicador de otro trabajador');
+    }
+    if (!(await this.usuarios.tieneRol(id_usuario, 'reparador'))) {
+      throw new ForbiddenException('Solo los trabajadores pueden consultar este indicador');
+    }
+    return this.trabajoService.obtenerIndicadorDemanda(id_usuario);
   }
 
   /** Devuelve solicitudes directas y trabajos abiertos priorizados por cobertura. */
