@@ -7,7 +7,9 @@ import {
   Param,
   ParseIntPipe,
   Query,
+  Headers,
 } from '@nestjs/common';
+import { SesionService } from '../../auth/sesion.service';
 import { ServicioService } from './servicio.service';
 import { CompletarServicioDto } from './dto/completar-servicio.dto';
 import { DictamenIncrementoDto } from './dto/dictamen-incremento.dto';
@@ -21,7 +23,18 @@ import { CancelarServicioDto } from './dto/cancelar-servicio.dto';
  */
 @Controller('servicio')
 export class ServicioController {
-  constructor(private readonly servicioService: ServicioService) {}
+  constructor(
+    private readonly servicioService: ServicioService,
+    private readonly sesiones: SesionService,
+  ) {}
+
+  @Get('mi-rendimiento')
+  obtenerRendimiento(
+    @Headers('authorization') token?: string
+  ) {
+    const idUsuario = this.sesiones.verificar(token);
+    return this.servicioService.obtenerRendimiento(idUsuario);
+  }
 
   /** Registra una nota técnica del reparador asignado. */
   @Post('bitacora/nota')

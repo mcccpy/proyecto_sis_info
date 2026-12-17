@@ -1,3 +1,4 @@
+import { SesionService } from '../../auth/sesion.service';
 import { Module } from '@nestjs/common';
 import { ServicioService } from './servicio.service';
 import { ServicioController } from './servicio.controller';
@@ -8,7 +9,7 @@ import { UsuarioModule } from '../usuario/usuario.module';
 @Module({
   imports: [UsuarioModule],
   controllers: [ServicioController],
-  providers: [ServicioService, ServicioRepository],
+  providers: [ServicioService, ServicioRepository, SesionService],
   exports: [ServicioRepository, ServicioService],
 })
 export class ServicioModule {}

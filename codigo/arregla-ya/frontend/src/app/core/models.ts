@@ -80,3 +80,14 @@ export interface ResumenDevolucionesPago {
     devoluciones: DevolucionPago[];
     devolucion?: DevolucionPago;
 }
+
+
+export interface ResumenRendimiento {
+    total: number;
+    completados: number;
+    cancelados: number;
+    pendientes: number;
+    porcentajeCompletados: number;
+    porcentajeCancelados: number;
+    porcentajePendientes: number;
+}
