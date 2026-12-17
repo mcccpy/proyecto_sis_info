@@ -38,6 +38,17 @@ import { Categoria, PerfilTrabajador, Propuesta, Solicitud } from '../core/model
         <div class="alert" [class.success]="perfil()?.aprobado" [class.info]="!perfil()?.aprobado">
           Estado: {{ perfil()?.aprobado ? 'Aprobado ✓' : 'Pendiente de aprobación' }}
         </div>
+
+        <div class="insignia-box" [attr.data-nivel]="perfil()?.insignia_experiencia?.nivel || 'PRINCIPIANTE'">
+          <span class="insignia-badge">
+            {{ perfil()?.insignia_experiencia?.etiqueta || 'Principiante' }}
+          </span>
+          <span class="insignia-meta">
+            {{ perfil()?.servicios_completados ?? 0 }} servicio(s) completado(s) ·
+            Rango: {{ perfil()?.insignia_experiencia?.rango || '0-1 servicios' }}
+          </span>
+        </div>
+
         <form (ngSubmit)="guardarPerfil()">
           <div class="form-grid">
             <label>Especialidad
@@ -145,7 +156,41 @@ import { Categoria, PerfilTrabajador, Propuesta, Solicitud } from '../core/model
     }
   }
 </main>
-`
+`,
+  styles: [`
+.insignia-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+.insignia-badge {
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+.insignia-box[data-nivel="PRINCIPIANTE"] .insignia-badge {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+.insignia-box[data-nivel="EXPERIMENTADO"] .insignia-badge {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+.insignia-box[data-nivel="EXPERTO"] .insignia-badge {
+  background: #fef3c7;
+  color: #92400e;
+}
+.insignia-meta {
+  font-size: 0.9rem;
+  color: #334155;
+}
+`]
 })
 export class TrabajadorComponent implements OnInit {
   api = inject(ApiService);
@@ -305,7 +350,3 @@ export class TrabajadorComponent implements OnInit {
     return typeof c === 'string' ? c : c.nombre;
   }
 }
-
-
-
-

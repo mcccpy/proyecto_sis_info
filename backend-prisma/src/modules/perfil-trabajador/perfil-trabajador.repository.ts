@@ -319,5 +319,20 @@ export class PerfilTrabajadorRepository {
       idCategoria: id_categoria,
     });
   }
+/** Cuenta los servicios completados asignados a un reparador/prestador. */
+  async contarServiciosCompletadosPorReparador(id_usuario: number): Promise<number> {
+    const servicios = await this.prisma.db.orm.public.Servicio.include('propuesta')
+      .where({ estado: 'completado' })
+      .all();
+
+    if (!Array.isArray(servicios)) {
+      return 0;
+    }
+
+    return servicios.filter(
+      (servicio: { propuesta?: { idReparador?: number | null } | null }) =>
+        servicio.propuesta?.idReparador === id_usuario,
+    ).length;
+  }
 }
 

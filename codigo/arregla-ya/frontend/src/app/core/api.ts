@@ -1,5 +1,4 @@
-
-import { inject, Injectable, signal } from '@angular/core';
+﻿import { inject, Injectable, signal } from '@angular/core';
 
 import {
     HttpClient,
@@ -11,6 +10,7 @@ import { firstValueFrom } from 'rxjs';
 
 import {
     Categoria,
+    InsigniaExperiencia,
     PerfilTrabajador,
     Propuesta,
     Rol,
@@ -275,6 +275,75 @@ function injectarUsuarioDesdeStorage(): number {
     } catch { return 0; }
 }
 
+function normalizarInsigniaDesdeObjeto(
+    obj: Record<string, unknown>,
+): { serviciosCompletados: number; insigniaExperiencia: InsigniaExperiencia } {
+    const serviciosCompletados = Math.max(0, Number(obj['servicios_completados'] ?? 0) || 0);
+    const raw =
+        obj['insignia_experiencia'] && typeof obj['insignia_experiencia'] === 'object'
+            ? (obj['insignia_experiencia'] as Record<string, unknown>)
+            : null;
+
+    if (raw) {
+        const nivel =
+            raw['nivel'] === 'EXPERTO' || raw['nivel'] === 'EXPERIMENTADO'
+                ? raw['nivel']
+                : 'PRINCIPIANTE';
+        const etiqueta =
+            raw['etiqueta'] === 'Experto' || raw['etiqueta'] === 'Experimentado'
+                ? raw['etiqueta']
+                : 'Principiante';
+        const completados = Math.max(
+            0,
+            Number(raw['servicios_completados'] ?? serviciosCompletados) || 0,
+        );
+        const rango = String(raw['rango'] ?? '0-1 servicios');
+        return {
+            serviciosCompletados: completados,
+            insigniaExperiencia: {
+                nivel,
+                etiqueta,
+                servicios_completados: completados,
+                rango,
+            },
+        };
+    }
+
+    if (serviciosCompletados >= 5) {
+        return {
+            serviciosCompletados,
+            insigniaExperiencia: {
+                nivel: 'EXPERTO',
+                etiqueta: 'Experto',
+                servicios_completados: serviciosCompletados,
+                rango: '5+ servicios',
+            },
+        };
+    }
+
+    if (serviciosCompletados >= 2) {
+        return {
+            serviciosCompletados,
+            insigniaExperiencia: {
+                nivel: 'EXPERIMENTADO',
+                etiqueta: 'Experimentado',
+                servicios_completados: serviciosCompletados,
+                rango: '2-4 servicios',
+            },
+        };
+    }
+
+    return {
+        serviciosCompletados,
+        insigniaExperiencia: {
+            nivel: 'PRINCIPIANTE',
+            etiqueta: 'Principiante',
+            servicios_completados: serviciosCompletados,
+            rango: '0-1 servicios',
+        },
+    };
+}
+
 // ==========================================
 // 5. SERVICIO DE API
 // ==========================================
@@ -420,6 +489,9 @@ export class ApiService {
                     textoDisp ||
                     'Horario por confirmar';
 
+                const { serviciosCompletados, insigniaExperiencia } =
+                    normalizarInsigniaDesdeObjeto(obj);
+
                 return {
                     id: idFinal,
                     nombre: nombreFinal,
@@ -427,6 +499,8 @@ export class ApiService {
                     zona: zonaFinal,
                     disponibilidad: disponibilidadFinal,
                     experiencia: experienciaTexto,
+                    servicios_completados: serviciosCompletados,
+                    insignia_experiencia: insigniaExperiencia,
                     _categoriaIds: idsCats,
                 } as Trabajador & { _categoriaIds?: number[] };
             });
@@ -586,10 +660,6 @@ export class ApiService {
 
     cancelarSolicitud(id: number) {
 
-        // Solicita la cancelacion al backend
-        // Esta ruta debe ser confirmada
-        // por el encargado del backend
-
         return firstValueFrom(
 
             this.http.patch(
@@ -642,6 +712,9 @@ export class ApiService {
             ? p['disponibilidads'] as Array<Record<string, unknown>> : [];
         const horario = disp[0] ?? {};
         const anios = Number(p['experienciaAnios'] ?? 0);
+        const { serviciosCompletados, insigniaExperiencia } =
+            normalizarInsigniaDesdeObjeto(p);
+
         return {
             id: Number(p['idUsuario'] ?? idUsuario),
             aprobado: String(p['estadoAprobacion'] ?? '') === 'aprobado',
@@ -654,6 +727,8 @@ export class ApiService {
                 id: Number(cat['idCategoria'] ?? cr['idCategoria'] ?? 0),
                 nombre: String(cat['nombre'])
             } : null,
+            servicios_completados: serviciosCompletados,
+            insignia_experiencia: insigniaExperiencia,
         };
     }
 
@@ -717,12 +792,3 @@ export class ApiService {
     }
 
 }
-
-
-
-
-
-
-
-
-

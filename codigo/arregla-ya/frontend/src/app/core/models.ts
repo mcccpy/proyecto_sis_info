@@ -1,5 +1,14 @@
-
 export type Rol = 'CLIENTE' | 'EMPRESA' | 'TRABAJADOR' | 'ADMIN';
+
+export type NivelInsignia = 'PRINCIPIANTE' | 'EXPERIMENTADO' | 'EXPERTO';
+export type EtiquetaInsignia = 'Principiante' | 'Experimentado' | 'Experto';
+
+export interface InsigniaExperiencia {
+    nivel: NivelInsignia;
+    etiqueta: EtiquetaInsignia;
+    servicios_completados: number;
+    rango: string;
+}
 
 // Datos de un usuario
 export interface Usuario {
@@ -23,6 +32,8 @@ export interface Trabajador {
     zona: string;
     disponibilidad: string;
     experiencia: string;
+    servicios_completados?: number;
+    insignia_experiencia?: InsigniaExperiencia | null;
 }
 
 // Datos de una solicitud
@@ -45,6 +56,8 @@ export interface Propuesta {
     trabajador?: {
         id: number;
         nombre: string;
+        servicios_completados?: number;
+        insignia_experiencia?: InsigniaExperiencia | null;
     };
     solicitud?: string;
     precio: string;
@@ -62,6 +75,8 @@ export interface PerfilTrabajador {
     zona: string;
     disponibilidad: string;
     categoria?: Categoria | null;
+    servicios_completados?: number;
+    insignia_experiencia?: InsigniaExperiencia | null;
 }
 
 export interface DevolucionPago {
