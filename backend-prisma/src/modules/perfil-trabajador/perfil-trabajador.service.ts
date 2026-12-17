@@ -5,6 +5,16 @@
 } from '@nestjs/common';
 import { UpdatePerfilTrabajadorDto } from './dto/update-perfil-trabajador.dto';
 import { PerfilTrabajadorRepository } from './perfil-trabajador.repository';
+import {
+  calcularInsigniaExperiencia,
+  InsigniaExperiencia,
+} from '../insignia-experiencia.util';
+
+export interface PerfilConInsignia {
+  servicios_completados: number;
+  insignia_experiencia: InsigniaExperiencia;
+  [clave: string]: unknown;
+}
 
 /**
  * Coordina la consulta y actualización de perfiles profesionales.
@@ -15,12 +25,40 @@ export class PerfilTrabajadorService {
     private readonly perfilTrabajadorRepository: PerfilTrabajadorRepository,
   ) {}
 
-  /** Lista perfiles existentes con sus relaciones profesionales. */
-  listarTodos() {
-    return this.perfilTrabajadorRepository.findAll();
+  private async adjuntarInsignia<T extends Record<string, unknown>>(
+    perfil: T,
+    idUsuario: number,
+  ): Promise<T & PerfilConInsignia> {
+    const completados =
+      await this.perfilTrabajadorRepository.contarServiciosCompletadosPorReparador(
+        idUsuario,
+      );
+    const insignia = calcularInsigniaExperiencia(completados);
+
+    return {
+      ...perfil,
+      servicios_completados: completados,
+      insignia_experiencia: insignia,
+    };
   }
 
-  /** Busca un perfil por el identificador de su usuario. */
+  /** Lista perfiles existentes con sus relaciones profesionales e insignia. */
+  async listarTodos() {
+    const perfiles = await this.perfilTrabajadorRepository.findAll();
+    if (!Array.isArray(perfiles)) {
+      return [];
+    }
+
+    return Promise.all(
+      perfiles.map((perfil) => {
+        const obj = perfil as unknown as Record<string, unknown>;
+        const idUsuario = Number(obj.idUsuario ?? obj.id_usuario ?? 0);
+        return this.adjuntarInsignia(obj, idUsuario);
+      }),
+    );
+  }
+
+  /** Busca un perfil por el identificador de su usuario e incluye su insignia. */
   async obtenerPorId(id_usuario: number) {
     const perfil =
       await this.perfilTrabajadorRepository.findByUsuarioIdWithDetails(
@@ -31,7 +69,10 @@ export class PerfilTrabajadorService {
       throw new NotFoundException('Perfil de trabajador no encontrado');
     }
 
-    return perfil;
+    return this.adjuntarInsignia(
+      perfil as unknown as Record<string, unknown>,
+      id_usuario,
+    );
   }
 
   /** Actualiza la experiencia del perfil existente. */
@@ -55,7 +96,10 @@ export class PerfilTrabajadorService {
       throw new NotFoundException('Perfil de trabajador no encontrado');
     }
 
-    return perfil_actualizado;
+    return this.adjuntarInsignia(
+      perfil_actualizado as unknown as Record<string, unknown>,
+      id_usuario,
+    );
   }
 
   async actualizarPerfilCompleto(
@@ -72,9 +116,10 @@ export class PerfilTrabajadorService {
     }
 
     const registroActual = perfilActual as unknown as Record<string, unknown>;
-    const aniosActuales = Number(
-      registroActual.experienciaAnios ?? registroActual.experiencia_anios ?? 0,
-    ) || 0;
+    const aniosActuales =
+      Number(
+        registroActual.experienciaAnios ?? registroActual.experiencia_anios ?? 0,
+      ) || 0;
 
     let aniosCalculados =
       datos.experiencia_anios !== undefined
@@ -120,14 +165,13 @@ export class PerfilTrabajadorService {
       await this.perfilTrabajadorRepository.findByUsuarioIdWithDetails(
         id_usuario,
       );
-    const refrescadoObj = (perfilRefrescado ?? perfilActual) as unknown as Record<
-      string,
-      unknown
-    >;
+    const refrescadoObj = (perfilRefrescado ??
+      perfilActual) as unknown as Record<string, unknown>;
 
-    return {
+    const baseActualizado = {
       ...refrescadoObj,
-      experiencia: datos.experiencia?.trim() || String(refrescadoObj.experiencia ?? ''),
+      experiencia:
+        datos.experiencia?.trim() || String(refrescadoObj.experiencia ?? ''),
       zona: zonaTexto || String(refrescadoObj.zona ?? ''),
       disponibilidad: dispTexto || String(refrescadoObj.disponibilidad ?? ''),
       categoriaId:
@@ -135,6 +179,7 @@ export class PerfilTrabajadorService {
           ? Number(datos.categoriaId)
           : undefined,
     };
+
+    return this.adjuntarInsignia(baseActualizado, id_usuario);
   }
 }
-
