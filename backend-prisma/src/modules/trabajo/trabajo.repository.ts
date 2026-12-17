@@ -274,6 +274,15 @@ export class TrabajoRepository {
       .first();
   }
 
+  /** Lista solicitudes no eliminadas creadas dentro de un periodo, con sus categorías. */
+  findTrabajosCreadosEnPeriodo(fecha_desde: Date, fecha_hasta: Date) {
+    return this.prisma.db.orm.public.Trabajo.where({ deletedAt: null })
+      .where((trabajo) => trabajo.fechaCreacion.gte(fecha_desde))
+      .where((trabajo) => trabajo.fechaCreacion.lte(fecha_hasta))
+      .include('categoriaTrabajos')
+      .all();
+  }
+
   /** Busca solicitudes públicas abiertas por categoría e incluye el total de propuestas. */
   findTrabajosAbiertosPorCategorias(ids_categorias: readonly number[]) {
     return this.findTrabajosAbiertosExcluyendoIds(ids_categorias, []);
