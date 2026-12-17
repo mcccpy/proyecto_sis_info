@@ -2,12 +2,49 @@
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService, AuthService, mensajeError } from '../core/api';
-import { Categoria, PerfilTrabajador, Propuesta, Solicitud } from '../core/models';
+import { Categoria, PerfilTrabajador, Propuesta, Solicitud, ResumenRendimiento } from '../core/models';
 
 @Component({
   selector: 'app-trabajador',
   standalone: true,
   imports: [FormsModule, RouterLink],
+  styles: [`
+    .rendimiento-grid {
+      display: grid;
+      grid-template-columns: repeat(
+        auto-fit, minmax(190px, 1fr)
+      );
+      gap: 16px;
+      margin-top: 20px;
+    }
+
+    .rendimiento-card {
+      border: 1px solid #dedee7;
+      border-radius: 16px;
+      padding: 20px;
+      min-width: 0;
+    }
+
+    .rendimiento-card strong {
+      display: block;
+      font-size: 38px;
+      margin: 12px 0;
+    }
+
+    .rendimiento-barra {
+      height: 14px;
+      background: #e5e7eb;
+      border-radius: 20px;
+      overflow: hidden;
+      margin: 14px 0;
+    }
+
+    .rendimiento-barra div {
+      height: 100%;
+      border-radius: 20px;
+      transition: width .3s ease;
+    }
+  `],
   template: `
 <main class="page shell">
   <div class="page-top">
@@ -29,6 +66,11 @@ import { Categoria, PerfilTrabajador, Propuesta, Solicitud } from '../core/model
       <button [class.active]="vista() === 'perfil'" (click)="abrirPerfil()">Mi perfil</button>
       <button [class.active]="vista() === 'solicitudes'" (click)="cargarSolicitudes()">Solicitudes disponibles</button>
       <button [class.active]="vista() === 'ofertas'" (click)="cargarOfertas()">Mis presupuestos</button>
+      <button
+        [class.active]="vista() === 'rendimiento'"
+        (click)="cargarRendimiento()">
+        Mi rendimiento
+      </button>
     </div>
 
     @if (vista() === 'perfil') {
@@ -122,6 +164,88 @@ import { Categoria, PerfilTrabajador, Propuesta, Solicitud } from '../core/model
       </div>
     }
 
+    @if (vista() === 'rendimiento') {
+      <section class="panel">
+        <div class="result-title">
+          <h2>Resumen de rendimiento</h2>
+          <button class="btn btn-outline btn-sm"
+            (click)="cargarRendimiento()"
+            [disabled]="cargandoRendimiento()">
+            Actualizar
+          </button>
+        </div>
+
+        <p class="subtle">
+          Estadisticas de tus servicios contratados.
+        </p>
+
+        @if (cargandoRendimiento()) {
+          <p>Consultando rendimiento...</p>
+        }
+
+        @if (rendimiento(); as r) {
+
+          <h3>Total de servicios: {{ r.total }}</h3>
+
+          @if (r.total === 0) {
+            <div class="alert info">
+              Todavia no tienes servicios registrados.
+              Tus indicadores apareceran cuando tengas
+              servicios contratados.
+            </div>
+          }
+
+          <div class="rendimiento-grid">
+
+            <article class="rendimiento-card">
+              <h3>Completados</h3>
+              <strong style="color:#16a34a">
+                {{ r.porcentajeCompletados }}%
+              </strong>
+              <div class="rendimiento-barra">
+                <div style="background:#16a34a"
+                  [style.width.%]="r.porcentajeCompletados">
+                </div>
+              </div>
+              <p>{{ r.completados }} de {{ r.total }} servicios</p>
+            </article>
+
+            <article class="rendimiento-card">
+              <h3>Cancelados</h3>
+              <strong style="color:#dc2626">
+                {{ r.porcentajeCancelados }}%
+              </strong>
+              <div class="rendimiento-barra">
+                <div style="background:#dc2626"
+                  [style.width.%]="r.porcentajeCancelados">
+                </div>
+              </div>
+              <p>{{ r.cancelados }} de {{ r.total }} servicios</p>
+            </article>
+
+            <article class="rendimiento-card">
+              <h3>Pendientes</h3>
+              <strong style="color:#d97706">
+                {{ r.porcentajePendientes }}%
+              </strong>
+              <div class="rendimiento-barra">
+                <div style="background:#d97706"
+                  [style.width.%]="r.porcentajePendientes">
+                </div>
+              </div>
+              <p>{{ r.pendientes }} de {{ r.total }} servicios</p>
+            </article>
+
+          </div>
+
+          <p class="subtle" style="margin-top:18px">
+            Los servicios pendientes incluyen los
+            programados y los que estan en progreso.
+          </p>
+        }
+      </section>
+    }
+
     @if (vista() === 'ofertas') {
       <div class="result-title"><h3>Mis propuestas enviadas</h3><span>{{ ofertas().length }} propuestas</span></div>
       <div class="list-stack">
@@ -154,7 +278,9 @@ export class TrabajadorComponent implements OnInit {
   perfil = signal<PerfilTrabajador | null>(null);
   solicitudes = signal<Solicitud[]>([]);
   ofertas = signal<Propuesta[]>([]);
-  vista = signal<'perfil' | 'solicitudes' | 'ofertas'>('perfil');
+  rendimiento = signal<ResumenRendimiento | null>(null);
+  cargandoRendimiento = signal(false);
+  vista = signal<'perfil' | 'solicitudes' | 'ofertas' | 'rendimiento'>('perfil');
   seleccionada = signal<number | null>(null);
   error = signal('');
   exito = signal('');
@@ -181,6 +307,25 @@ export class TrabajadorComponent implements OnInit {
       };
     } catch (e) {
       this.error.set(mensajeError(e));
+    }
+  }
+
+  async cargarRendimiento() {
+    if (this.cargandoRendimiento()) return;
+
+    this.vista.set('rendimiento');
+    this.error.set('');
+    this.exito.set('');
+    this.rendimiento.set(null);
+    this.cargandoRendimiento.set(true);
+
+    try {
+      const datos = await this.api.obtenerRendimiento();
+      this.rendimiento.set(datos);
+    } catch (e) {
+      this.error.set(mensajeError(e));
+    } finally {
+      this.cargandoRendimiento.set(false);
     }
   }
 

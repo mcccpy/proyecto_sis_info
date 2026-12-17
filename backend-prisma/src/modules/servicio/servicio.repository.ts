@@ -247,6 +247,25 @@ export class ServicioRepository {
     });
   }
 
+  // Consulta los estados de los servicios del trabajador.
+  async obtenerEstadosRendimiento(idReparador: number) {
+    const propuestas = await this.prisma.db.orm.public.Propuesta
+      .where({ idReparador })
+      .select('idPropuesta')
+      .all();
+
+    const ids = propuestas.map(p => p.idPropuesta);
+
+    if (ids.length === 0) {
+      return [];
+    }
+
+    return this.prisma.db.orm.public.Servicio
+      .where(s => s.idPropuesta.in(ids))
+      .select('estado')
+      .all();
+  }
+
   /** Incluye trabajo, datos públicos del cliente y categorías de cada servicio. */
   async findServiciosActivosByReparador(id_reparador: number) {
     const propuestas_del_reparador =

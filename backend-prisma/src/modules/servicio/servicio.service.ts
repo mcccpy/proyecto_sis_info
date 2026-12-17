@@ -19,6 +19,52 @@ export class ServicioService {
     private readonly usuarioRepository: UsuarioRepository,
   ) {}
 
+  // Calcula el rendimiento del trabajador autenticado.
+  async obtenerRendimiento(idUsuario: number) {
+    const rol = await this.usuarioRepository
+      .findRolByNombre('reparador');
+
+    if (!rol || !(await this.usuarioRepository
+      .findUsuarioRol(idUsuario, rol.idRol))) {
+      throw new ForbiddenException(
+        'Solo los trabajadores pueden consultar su rendimiento'
+      );
+    }
+
+    const servicios = await this.servicioRepository
+      .obtenerEstadosRendimiento(idUsuario);
+
+    const total = servicios.length;
+
+    const completados = servicios.filter(
+      s => s.estado === 'completado'
+    ).length;
+
+    const cancelados = servicios.filter(
+      s => s.estado === 'cancelado'
+    ).length;
+
+    const pendientes = servicios.filter(
+      s => s.estado === 'programado' ||
+           s.estado === 'en_progreso'
+    ).length;
+
+    const porcentaje = (cantidad: number) =>
+      total === 0
+        ? 0
+        : Math.round(cantidad / total * 10000) / 100;
+
+    return {
+      total,
+      completados,
+      cancelados,
+      pendientes,
+      porcentajeCompletados: porcentaje(completados),
+      porcentajeCancelados: porcentaje(cancelados),
+      porcentajePendientes: porcentaje(pendientes)
+    };
+  }
+
   /** Registra un aumento pendiente o aplica de inmediato una disminución del precio. */
   async registrarAjustePresupuesto(
     id_servicio: number,

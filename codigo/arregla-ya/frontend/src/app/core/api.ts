@@ -16,7 +16,8 @@ import {
     Rol,
     Solicitud,
     Trabajador,
-    Usuario
+    Usuario,
+    ResumenRendimiento
 } from './models';
 
 
@@ -286,6 +287,15 @@ function injectarUsuarioDesdeStorage(): number {
 })
 
 export class ApiService {
+
+    obtenerRendimiento(): Promise<ResumenRendimiento> {
+        return firstValueFrom(
+            this.http.get<ResumenRendimiento>(
+                API_URL + '/servicio/mi-rendimiento'
+            )
+        );
+    }
+
 
     private http = inject(HttpClient);
 
